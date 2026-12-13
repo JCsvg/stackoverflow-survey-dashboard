@@ -1,26 +1,14 @@
-#!/bin/bash
-
-SRC="$(dirname "$0")/src"
-SQL_FOLDER="$SRC/sql"
-
-run(){
-    echo "Iniciando extração"
-    cat "$SQL_FOLDER"/*.sql > "$SRC"/entrega.sql
-    echo "Extração completa"
-}
-
-comands(){
-    echo "===|Lista de Comandos|==="
-    echo -e "run\t\t   Extrai os arquivos .sql do repositório sql/ e os transcreve em entrega.sql"
-}
-
-case "$1" in
-    run)
-        run
-    ;;
-    
-    *)
-        comands
-    ;;
-    
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+case ${1:-} in
+  run) cat src/sql/0*.sql > entrega.sql ;;
+  export)
+    tmp=$(mktemp web/dados.XXXXXX)
+    trap 'rm -f "$tmp"' EXIT
+    psql -XAtq -v ON_ERROR_STOP=1 -f src/sql/painel.sql > "$tmp"
+    python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))' "$tmp"
+    chmod 644 "$tmp"
+    mv "$tmp" web/dados.json ;;
+  *) echo "Uso: ./run.sh run | export" >&2; exit 1 ;;
 esac

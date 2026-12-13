@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Stack Overflow | Pesquisa de desenvolvedores</title>
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="app.js"></script>
+  <header>
+    <nav><strong>Stack Overflow</strong> Developer Survey</nav>
+  </header>
+  <main>
+    <h1>Perfil dos desenvolvedores</h1>
+    <form>
+      <label>Ano<select id="year"></select></label>
+      <label>Área de atuação<select id="area"></select></label>
+      <label>Modalidade<select id="mode"></select></label>
+      <button type="reset">Limpar filtros</button>
+    </form>
+    <p role="alert"></p>
+    <section id="metrics" aria-live="polite"></section>
+    <article>
+      <div class="panel">
+        <h2>Linguagens mais usadas</h2>
+        <small>Percentual das respostas filtradas, com múltipla escolha</small>
+        <div id="rank"></div>
+      </div>
+      <div class="panel">
+        <h2>Modalidade de trabalho</h2>
+        <div id="ring"></div>
+        <div id="legend"></div>
+      </div>
+    </article>
+    <footer>
+      Stack Overflow Developer Survey · 2023 a 2025 ·
+      <a
+        href="https://github.com/StackExchange/Survey/tree/main/packages/archive"
+        >Dados de origem</a
+      >
+    </footer>
+  </main>
+</html>

@@ -1,7 +1,8 @@
 -- 03-funcoes_carga.sql
---
--- Item 3: funções PL/pgSQL que levam os dados das tabelas originais (survey_2023,
--- survey_2024, survey_2025) para o esquema integrado (02-integracao.sql),
+-- ==================================================================
+--              [03] Funções para Normalização de Dados
+-- ==================================================================
+-- Funções PL/pgSQL que levam os dados das tabelas originais para o esquema integrado,
 -- padronizando os valores no caminho.
 
 -- ==================================================================
@@ -18,7 +19,7 @@ DECLARE
     v_aux text;
 BEGIN
     v_aux := BTRIM(p_texto);
-    IF v_aux IS NULL 
+    IF v_aux IS NULL
     OR v_aux LIKE 'NA'
     OR v_aux = ''
     THEN
@@ -43,9 +44,9 @@ DECLARE
 
     v_retorno text;
 BEGIN
-    
+
     CASE p_texto
-        WHEN 'Remote' THEN 
+        WHEN 'Remote' THEN
             v_retorno := 'remoto';
         WHEN 'In-person' THEN
             v_retorno := 'presencial';
@@ -53,7 +54,7 @@ BEGIN
             v_retorno := NULL;
     END CASE;
 
-    IF p_texto LIKE '%Hybrid%' 
+    IF p_texto LIKE '%Hybrid%'
     OR p_texto LIKE '%flexible%'
     THEN
         v_retorno := 'hibrido';
@@ -109,7 +110,7 @@ RETURNS text
 AS $$
 DECLARE
     v_tipo text;
-    v_maiusculo text;  
+    v_maiusculo text;
 BEGIN
     IF p_texto IS NULL THEN
         RETURN NULL;
@@ -124,7 +125,7 @@ BEGIN
         -- IHC
         WHEN v_maiusculo LIKE '%DESIGNER%'
           OR p_texto LIKE '%UI%' THEN
-        
+
             v_tipo := 'IHC';
         --- Pesquisa
         WHEN v_maiusculo LIKE '%ESEARCH%'
@@ -234,8 +235,8 @@ LANGUAGE plpgsql;
 -- ==================================================================
 --                            4. id_area
 -- ==================================================================
--- descrição: devolve o id de uma área, criando-a se ainda não existe. 
---            A tabela areas começa vazia: na primeira vez que um nome 
+-- descrição: devolve o id de uma área, criando-a se ainda não existe.
+--            A tabela areas começa vazia: na primeira vez que um nome
 --            aparece ele é inserido, nas outras só se busca o id.
 -- entrada: o nome da área JÁ padronizado.
 -- saida: o id (integer) da linha em areas.
@@ -270,9 +271,9 @@ LANGUAGE plpgsql;
 -- ==================================================================
 --                          5. id_linguagem
 -- ==================================================================
--- descrição: devolve o id de uma linguagem, criando-a se ainda não 
---            existe. A tabela linguagem começa vazia: na primeira 
---            vez que um nome aparece ele é inserido, nas outras só 
+-- descrição: devolve o id de uma linguagem, criando-a se ainda não
+--            existe. A tabela linguagem começa vazia: na primeira
+--            vez que um nome aparece ele é inserido, nas outras só
 --            se busca o id.
 -- entrada: o nome da linguagem JÁ padronizado.
 -- saida: o id (integer) da linha em linguagem.
@@ -305,9 +306,9 @@ LANGUAGE plpgsql;
 -- ==================================================================
 --                       6. integrar_resposta
 -- ==================================================================
--- descrição: grava uma resposta (uma pessoa de um ano) e suas 
---            ligações no esquema integrado. Processa UMA linha por 
---            vez de propósito: os triggers do item 4 chamam esta 
+-- descrição: grava uma resposta (uma pessoa de um ano) e suas
+--            ligações no esquema integrado. Processa UMA linha por
+--            vez de propósito: os triggers do item 4 chamam esta
 --            mesma função.
 -- entrada: os 5 valores crus de uma linha da tabela original (todos text):
 --          p_ano        2023, 2024 ou 2025
@@ -315,7 +316,7 @@ LANGUAGE plpgsql;
 --          p_remotework o texto de RemoteWork
 --          p_devtype    o texto de DevType, com vários valores separados por ';'
 --          p_languages  o texto de LanguageHaveWorkedWith, idem
--- saida: void (não devolve nada).
+-- saida: Void.
 CREATE OR REPLACE FUNCTION integrado.integrar_resposta(
     p_ano        integer,
     p_responseid text,
@@ -333,13 +334,10 @@ DECLARE
 BEGIN
     v_response_id := p_responseid::integer;
 
-    -- 1. modalidade: NA vira NULL e o id fica vazio (resposta.modalidade_id aceita vazio)
     SELECT id INTO v_modalidade_id
     FROM integrado.modalidade_trabalho
     WHERE nome = integrado.padronizar_modalidade(integrado.limpar(p_remotework));
 
-    -- 2. resposta: se já existe (trigger de UPDATE, ou carga repetida), apaga a antiga.
-    --    O DELETE leva as ligações junto (ON DELETE CASCADE).
     DELETE FROM integrado.resposta
     WHERE ano = p_ano
       AND response_id = v_response_id;
@@ -347,8 +345,6 @@ BEGIN
     INSERT INTO integrado.resposta (ano, response_id, modalidade_id)
     VALUES (p_ano, v_response_id, v_modalidade_id);
 
-    -- 3. áreas: um pedaço por vez. Vários tipos podem cair na mesma área, por isso
-    --    ON CONFLICT DO NOTHING (a chave primária recusa a ligação repetida).
     FOR v_item IN SELECT regexp_split_to_table(coalesce(p_devtype, ''), ';') LOOP
         v_nome := integrado.limpar(v_item);
         CONTINUE WHEN v_nome IS NULL;
@@ -375,30 +371,58 @@ LANGUAGE plpgsql;
 -- ==================================================================
 --                       7. carregar_integrada
 -- ==================================================================
--- descrição: integra todas as linhas dos 3 anos, chamando 
---            integrar_resposta uma a uma. É a função que o main chama.
+-- descrição: integra todas as linhas dos 3 anos, chamando
+--            integrar_resposta uma a uma.
 -- entrada: nenhuma.
--- saida: void (não devolve nada).
+-- saida: Void.
 CREATE OR REPLACE FUNCTION integrado.carregar_integrada()
 RETURNS void
 AS $$
 DECLARE
-    v_linha record;  -- uma linha da tabela original
-    v_n bigint;  -- contador para o RAISE NOTICE
+    v_ano   integer;
+    v_linha record;
+    v_n     bigint;
 BEGIN
-    -- PASSO 0 (opcional): esvaziar a integrada para poder rodar a função de novo.
-    --   DELETE FROM resposta;  apaga as ligações junto (CASCADE). Pense se quer isso.
-    --   Os domínios (areas, linguagem) podem ficar: o id_*() reaproveita.
+    FOR v_ano IN SELECT ano FROM integrado.ano ORDER BY ano LOOP
+        v_n := 0;
 
-    -- PASSO 1: o laço de 2023.
-    -- PASSO 2: o laço de 2024.
-    -- PASSO 3: o laço de 2025.
+        FOR v_linha IN EXECUTE format(
+            'SELECT "ResponseId", "RemoteWork", "DevType", "LanguageHaveWorkedWith"
+             FROM original.survey_%s ORDER BY ctid', v_ano)
+        LOOP
+            PERFORM integrado.integrar_resposta(
+                v_ano,
+                v_linha."ResponseId",
+                v_linha."RemoteWork",
+                v_linha."DevType",
+                v_linha."LanguageHaveWorkedWith");
+            v_n := v_n + 1;
+        END LOOP;
 
-    -- PASSO 4: um RAISE NOTICE por ano com quantas linhas foram integradas,
-    --   para você comparar com verificar_originais() (80265, 58893 e 44271 nos 90%).
-
-    -- TODO (você): escrever os passos acima.
-    RAISE EXCEPTION 'TODO: integrado.carregar_integrada() ainda não foi escrita';
+        RAISE NOTICE '%: % respostas integradas', v_ano, v_n;
+    END LOOP;
 END;
 $$
 LANGUAGE plpgsql;
+
+\echo 'Integrando os primeiros 90% pela função integrado.carregar_integrada()'
+SELECT integrado.carregar_integrada();
+
+\echo 'Conferindo as contagens antes dos 10% finais (90%)'
+WITH originais AS (
+    SELECT 2023 AS ano, count(*) AS n FROM original.survey_2023
+    UNION ALL SELECT 2024, count(*) FROM original.survey_2024
+    UNION ALL SELECT 2025, count(*) FROM original.survey_2025
+), integradas AS (
+    SELECT ano, count(*) AS n FROM integrado.resposta GROUP BY ano
+)
+SELECT c.ano,
+       c.corte_90 AS esperado,
+       o.n AS originais,
+       coalesce(i.n, 0) AS integradas,
+       (c.corte_90 = o.n AND c.corte_90 = coalesce(i.n, 0)) AS confere
+FROM original.carga c
+JOIN originais o USING (ano)
+LEFT JOIN integradas i USING (ano)
+ORDER BY c.ano;
+-- ===============================================================================================================================

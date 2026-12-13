@@ -34,52 +34,9 @@ depends = ["db:up"]
 usage = 'arg "<arquivo>" help="caminho do arquivo .sql"'
 run = 'psql -X -v ON_ERROR_STOP=1 -f "${usage_arquivo?}"'
 
-[tasks.tudo]
-description = "Roda src/sql/*.sql em ordem, no banco atual"
-depends = ["db:up"]
-run = '''
-for f in src/sql/*.sql; do
-  echo "== $f"
-  psql -X -v ON_ERROR_STOP=1 -f "$f" || exit 1
-done
-'''
-
-[tasks."gerar:originais"]
-description = "Gera src/sql/01-originais.sql a partir do cabeçalho dos CSVs"
-run = "python3 -I src/ferramentas/gerar_originais.py"
-
-[tasks."carga:90"]
-description = "Carrega os 90% dos 3 CSVs de src/data (montada em /dados no container). Só para desenvolvimento"
-run = """
-psql -X -v ON_ERROR_STOP=1 \
-  -c "SELECT original.carga_original(2023, '90', '/dados/survey_2023.csv')" \
-  -c "SELECT original.carga_original(2024, '90', '/dados/survey_2024.csv')" \
-  -c "SELECT original.carga_original(2025, '90', '/dados/survey_2025.csv')"
-"""
-
-[tasks."carga:10"]
-description = "Carrega os 10% finais dos 3 anos (item 5). Só para desenvolvimento"
-run = """
-psql -X -v ON_ERROR_STOP=1 \
-  -c "SELECT original.carga_original(2023, '10')" \
-  -c "SELECT original.carga_original(2024, '10')" \
-  -c "SELECT original.carga_original(2025, '10')"
-"""
-
 [tasks.entrega]
-description = "Junta src/sql/*.sql em src/entrega.sql"
-run = '''
-saida=src/entrega.sql
-: > "$saida"
-for f in src/sql/*.sql; do
-  printf -- '-- ===== %s =====\n' "$(basename "$f")" >> "$saida"
-  cat "$f" >> "$saida"
-  printf '\n' >> "$saida"
-done
-echo "gerado: $saida"
-'''
+run = "./run.sh run"
 
-[tasks."entrega:testar"]
-description = "Gera a entrega e roda ela num banco vazio"
-depends = ["entrega", "db:zerar"]
-run = 'psql -X -v ON_ERROR_STOP=1 -f src/entrega.sql'
+[tasks.tudo]
+depends = ["db:up", "entrega"]
+run = "psql -X -v ON_ERROR_STOP=1 -f entrega.sql && ./run.sh export"

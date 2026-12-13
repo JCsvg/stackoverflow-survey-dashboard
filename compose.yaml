@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${PGPASSWORD:?defina PGPASSWORD em mise.local.toml}
       POSTGRES_DB: ${PGDATABASE:?rode pelo mise}
     ports:
-      - "${PGPORT:?rode pelo mise}:5432"
+      - "127.0.0.1:${PGPORT:?rode pelo mise}:5432"
     volumes:
       - dados:/var/lib/postgresql
       - ./src/data:/dados:ro

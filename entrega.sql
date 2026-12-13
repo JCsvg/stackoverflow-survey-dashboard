@@ -263,7 +263,7 @@ CREATE TABLE integrado.linguagem (
 CREATE TABLE integrado.resposta (
     ano           smallint NOT NULL REFERENCES integrado.ano (ano),
     response_id   integer  NOT NULL,
-    modalidade_id integer REFERENCES integrado.modalidade_trabalho (id), 
+    modalidade_id integer REFERENCES integrado.modalidade_trabalho (id),
     PRIMARY KEY (ano, response_id)
 );
 
@@ -307,7 +307,7 @@ DECLARE
     v_aux text;
 BEGIN
     v_aux := BTRIM(p_texto);
-    IF v_aux IS NULL 
+    IF v_aux IS NULL
     OR v_aux LIKE 'NA'
     OR v_aux = ''
     THEN
@@ -332,9 +332,9 @@ DECLARE
 
     v_retorno text;
 BEGIN
-    
+
     CASE p_texto
-        WHEN 'Remote' THEN 
+        WHEN 'Remote' THEN
             v_retorno := 'remoto';
         WHEN 'In-person' THEN
             v_retorno := 'presencial';
@@ -342,7 +342,7 @@ BEGIN
             v_retorno := NULL;
     END CASE;
 
-    IF p_texto LIKE '%Hybrid%' 
+    IF p_texto LIKE '%Hybrid%'
     OR p_texto LIKE '%flexible%'
     THEN
         v_retorno := 'hibrido';
@@ -398,7 +398,7 @@ RETURNS text
 AS $$
 DECLARE
     v_tipo text;
-    v_maiusculo text;  
+    v_maiusculo text;
 BEGIN
     IF p_texto IS NULL THEN
         RETURN NULL;
@@ -413,7 +413,7 @@ BEGIN
         -- IHC
         WHEN v_maiusculo LIKE '%DESIGNER%'
           OR p_texto LIKE '%UI%' THEN
-        
+
             v_tipo := 'IHC';
         --- Pesquisa
         WHEN v_maiusculo LIKE '%ESEARCH%'
@@ -523,8 +523,8 @@ LANGUAGE plpgsql;
 -- ==================================================================
 --                            4. id_area
 -- ==================================================================
--- descrição: devolve o id de uma área, criando-a se ainda não existe. 
---            A tabela areas começa vazia: na primeira vez que um nome 
+-- descrição: devolve o id de uma área, criando-a se ainda não existe.
+--            A tabela areas começa vazia: na primeira vez que um nome
 --            aparece ele é inserido, nas outras só se busca o id.
 -- entrada: o nome da área JÁ padronizado.
 -- saida: o id (integer) da linha em areas.
@@ -559,9 +559,9 @@ LANGUAGE plpgsql;
 -- ==================================================================
 --                          5. id_linguagem
 -- ==================================================================
--- descrição: devolve o id de uma linguagem, criando-a se ainda não 
---            existe. A tabela linguagem começa vazia: na primeira 
---            vez que um nome aparece ele é inserido, nas outras só 
+-- descrição: devolve o id de uma linguagem, criando-a se ainda não
+--            existe. A tabela linguagem começa vazia: na primeira
+--            vez que um nome aparece ele é inserido, nas outras só
 --            se busca o id.
 -- entrada: o nome da linguagem JÁ padronizado.
 -- saida: o id (integer) da linha em linguagem.
@@ -594,9 +594,9 @@ LANGUAGE plpgsql;
 -- ==================================================================
 --                       6. integrar_resposta
 -- ==================================================================
--- descrição: grava uma resposta (uma pessoa de um ano) e suas 
---            ligações no esquema integrado. Processa UMA linha por 
---            vez de propósito: os triggers do item 4 chamam esta 
+-- descrição: grava uma resposta (uma pessoa de um ano) e suas
+--            ligações no esquema integrado. Processa UMA linha por
+--            vez de propósito: os triggers do item 4 chamam esta
 --            mesma função.
 -- entrada: os 5 valores crus de uma linha da tabela original (todos text):
 --          p_ano        2023, 2024 ou 2025

@@ -1,5 +1,8 @@
 -- 02-integracao.sql
---
+-- ==================================================================
+--         [02] Criação de Tabelas com integração de algumas
+--                   colunas das Tabelas Originais
+-- ==================================================================
 -- Item 2: esquema integrado e normalizado. Uma tabela de respostas para os 3 anos,
 -- mais tabelas de domínio (sem texto repetido) e tabelas de ligação (1FN) para os
 -- campos com vários valores separados por ';' (área de atuação e linguagens).
@@ -9,13 +12,7 @@
 --                 └─1──N─ resposta_linguagem ─N──1─ linguagem
 --
 -- A chave de resposta é (ano, response_id): o response_id recomeça em 1 a cada ano.
--- Tudo fica no schema integrado. Este arquivo pode ser executado de novo: apaga e recria as tabelas.
-
-CREATE SCHEMA IF NOT EXISTS integrado;
-
-DROP TABLE IF EXISTS integrado.resposta_linguagem, integrado.resposta_area, integrado.resposta,
-                     integrado.linguagem, integrado.areas, integrado.modalidade_trabalho,
-                     integrado.ano CASCADE;
+-- Tudo no schema integrado.
 
 -- ---------------------------------------------------------------------
 -- Tabelas de domínio
@@ -47,7 +44,7 @@ CREATE TABLE integrado.linguagem (
 CREATE TABLE integrado.resposta (
     ano           smallint NOT NULL REFERENCES integrado.ano (ano),
     response_id   integer  NOT NULL,
-    modalidade_id integer REFERENCES integrado.modalidade_trabalho (id), 
+    modalidade_id integer REFERENCES integrado.modalidade_trabalho (id),
     PRIMARY KEY (ano, response_id)
 );
 
@@ -69,3 +66,4 @@ CREATE TABLE integrado.resposta_linguagem (
     PRIMARY KEY (ano, response_id, linguagem_id),
     FOREIGN KEY (ano, response_id) REFERENCES integrado.resposta (ano, response_id) ON DELETE CASCADE
 );
+-- ===============================================================================================================================

@@ -20,3 +20,8 @@ solucao.sql
 
 # Pasta de teste local do entrega.sql (links para src/data)
 dados/
+
+.context/
+node_modules/
+web/app.js
+doc/

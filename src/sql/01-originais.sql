@@ -1,500 +1,191 @@
 -- 01-originais.sql
+-- ==================================================================
+--          [01] Criação das Tabelas com os Dados Originais
+-- ==================================================================
+-- COMO EXECUTAR (psql):
+--   1. Abrir o psql na pasta que tem a pasta dados/, com esta estrutura
+--      (a mesma do repositório StackExchange/Survey, packages/archive):
+--         dados/2023/results.csv
+--         dados/2024/results.csv
+--         dados/2025/results.csv
+--   2. psql -d NOME_DO_BANCO -f entrega.sql
 --
--- Item 1: uma tabela por ano com o esquema do survey. Todas as colunas são text:
--- a conversão de tipos fica para o item 3. Nomes de coluna em minúsculas, com _ no
--- lugar de espaço e símbolos (o nome original aparece em comentário quando muda).
---
--- COMO CARREGAR OS CSVs (este script não depende de nenhuma pasta do computador do autor):
--- as funções abaixo RECEBEM o caminho do arquivo. Exemplo, para o ano de 2023:
---   SELECT original.carga_original(2023, '90', '/caminho/no/servidor/survey_2023.csv');
---   SELECT original.carga_original(2023, '10');   -- os 10% finais (item 5), sem arquivo
--- O COPY roda NO SERVIDOR do banco: o caminho precisa existir na máquina do servidor e o
--- usuário precisa de permissão de leitura nele (superusuário ou o papel pg_read_server_files).
---
--- Funções deste arquivo:
---   original.carga_original(p_ano, p_parte, p_arquivo)   carrega os 90% (item 1) ou os 10% (item 5)
---   original.verificar_originais()                       mostra as contagens
+-- O \copy lê os CSVs na máquina onde o psql roda, então não precisa de permissão no servidor.
+-- O script recria os schemas original (tabelas do CSV) e integrado (o resto), tudo numa transação só.
+-- As tabelas originais usam os mesmos nomes de coluna do CSV (entre aspas), todas text.
 
-CREATE SCHEMA IF NOT EXISTS original;
+\set ON_ERROR_STOP on
+\pset pager off
+\timing on
 
--- 2023: 84 colunas
-DROP TABLE IF EXISTS original.survey_2023 CASCADE;
+BEGIN;
+SET LOCAL client_encoding = 'UTF8';
+
+DROP SCHEMA IF EXISTS integrado CASCADE;
+DROP SCHEMA IF EXISTS original CASCADE;
+CREATE SCHEMA original;
+CREATE SCHEMA integrado;
+
+--- 2023: 84 colunas
+-- entrada_2023 guarda o CSV inteiro. Agora entram só os 90%,
+-- os 10% finais entram no módulo [05], para os triggers dispararem.
 CREATE TABLE original.survey_2023 (
-    "responseid" text PRIMARY KEY,
-    "q120" text,
-    "mainbranch" text,
-    "age" text,
-    "employment" text,
-    "remotework" text,
-    "codingactivities" text,
-    "edlevel" text,
-    "learncode" text,
-    "learncodeonline" text,
-    "learncodecoursescert" text,
-    "yearscode" text,
-    "yearscodepro" text,
-    "devtype" text,
-    "orgsize" text,
-    "purchaseinfluence" text,
-    "techlist" text,
-    "buynewtool" text,
-    "country" text,
-    "currency" text,
-    "comptotal" text,
-    "languagehaveworkedwith" text,
-    "languagewanttoworkwith" text,
-    "databasehaveworkedwith" text,
-    "databasewanttoworkwith" text,
-    "platformhaveworkedwith" text,
-    "platformwanttoworkwith" text,
-    "webframehaveworkedwith" text,
-    "webframewanttoworkwith" text,
-    "misctechhaveworkedwith" text,
-    "misctechwanttoworkwith" text,
-    "toolstechhaveworkedwith" text,
-    "toolstechwanttoworkwith" text,
-    "newcollabtoolshaveworkedwith" text,
-    "newcollabtoolswanttoworkwith" text,
-    "opsyspersonal_use" text,  -- OpSysPersonal use
-    "opsysprofessional_use" text,  -- OpSysProfessional use
-    "officestackasynchaveworkedwith" text,
-    "officestackasyncwanttoworkwith" text,
-    "officestacksynchaveworkedwith" text,
-    "officestacksyncwanttoworkwith" text,
-    "aisearchhaveworkedwith" text,
-    "aisearchwanttoworkwith" text,
-    "aidevhaveworkedwith" text,
-    "aidevwanttoworkwith" text,
-    "newsosites" text,
-    "sovisitfreq" text,
-    "soaccount" text,
-    "sopartfreq" text,
-    "socomm" text,
-    "soai" text,
-    "aiselect" text,
-    "aisent" text,
-    "aiacc" text,
-    "aiben" text,
-    "aitoolinterested_in_using" text,  -- AIToolInterested in Using
-    "aitoolcurrently_using" text,  -- AIToolCurrently Using
-    "aitoolnot_interested_in_using" text,  -- AIToolNot interested in Using
-    "ainextvery_different" text,  -- AINextVery different
-    "ainextneither_different_nor_similar" text,  -- AINextNeither different nor similar
-    "ainextsomewhat_similar" text,  -- AINextSomewhat similar
-    "ainextvery_similar" text,  -- AINextVery similar
-    "ainextsomewhat_different" text,  -- AINextSomewhat different
-    "tbranch" text,
-    "icorpm" text,
-    "workexp" text,
-    "knowledge_1" text,
-    "knowledge_2" text,
-    "knowledge_3" text,
-    "knowledge_4" text,
-    "knowledge_5" text,
-    "knowledge_6" text,
-    "knowledge_7" text,
-    "knowledge_8" text,
-    "frequency_1" text,
-    "frequency_2" text,
-    "frequency_3" text,
-    "timesearching" text,
-    "timeanswering" text,
-    "professionaltech" text,
-    "industry" text,
-    "surveylength" text,
-    "surveyease" text,
-    "convertedcompyearly" text
+    "ResponseId" text PRIMARY KEY, "Q120" text, "MainBranch" text, "Age" text, "Employment" text,
+    "RemoteWork" text, "CodingActivities" text, "EdLevel" text, "LearnCode" text,
+    "LearnCodeOnline" text, "LearnCodeCoursesCert" text, "YearsCode" text, "YearsCodePro" text,
+    "DevType" text, "OrgSize" text, "PurchaseInfluence" text, "TechList" text, "BuyNewTool" text,
+    "Country" text, "Currency" text, "CompTotal" text, "LanguageHaveWorkedWith" text,
+    "LanguageWantToWorkWith" text, "DatabaseHaveWorkedWith" text, "DatabaseWantToWorkWith" text,
+    "PlatformHaveWorkedWith" text, "PlatformWantToWorkWith" text, "WebframeHaveWorkedWith" text,
+    "WebframeWantToWorkWith" text, "MiscTechHaveWorkedWith" text, "MiscTechWantToWorkWith" text,
+    "ToolsTechHaveWorkedWith" text, "ToolsTechWantToWorkWith" text,
+    "NEWCollabToolsHaveWorkedWith" text, "NEWCollabToolsWantToWorkWith" text,
+    "OpSysPersonal use" text, "OpSysProfessional use" text, "OfficeStackAsyncHaveWorkedWith" text,
+    "OfficeStackAsyncWantToWorkWith" text, "OfficeStackSyncHaveWorkedWith" text,
+    "OfficeStackSyncWantToWorkWith" text, "AISearchHaveWorkedWith" text,
+    "AISearchWantToWorkWith" text, "AIDevHaveWorkedWith" text, "AIDevWantToWorkWith" text,
+    "NEWSOSites" text, "SOVisitFreq" text, "SOAccount" text, "SOPartFreq" text, "SOComm" text,
+    "SOAI" text, "AISelect" text, "AISent" text, "AIAcc" text, "AIBen" text,
+    "AIToolInterested in Using" text, "AIToolCurrently Using" text,
+    "AIToolNot interested in Using" text, "AINextVery different" text,
+    "AINextNeither different nor similar" text, "AINextSomewhat similar" text,
+    "AINextVery similar" text, "AINextSomewhat different" text, "TBranch" text, "ICorPM" text,
+    "WorkExp" text, "Knowledge_1" text, "Knowledge_2" text, "Knowledge_3" text, "Knowledge_4" text,
+    "Knowledge_5" text, "Knowledge_6" text, "Knowledge_7" text, "Knowledge_8" text,
+    "Frequency_1" text, "Frequency_2" text, "Frequency_3" text, "TimeSearching" text,
+    "TimeAnswering" text, "ProfessionalTech" text, "Industry" text, "SurveyLength" text,
+    "SurveyEase" text, "ConvertedCompYearly" text
 );
+CREATE TEMP TABLE entrada_2023 (LIKE original.survey_2023) ON COMMIT DROP;
+\echo 'Lendo dados/2023/results.csv'
+\copy entrada_2023 FROM 'dados/2023/results.csv' WITH (FORMAT csv, HEADER true, ENCODING 'UTF8')
 
--- 2024: 114 colunas
-DROP TABLE IF EXISTS original.survey_2024 CASCADE;
+--- 2024: 114 colunas
+-- entrada_2024 guarda o CSV inteiro. Agora entram só os 90%,
+-- os 10% finais entram no módulo [05], para os triggers dispararem.
 CREATE TABLE original.survey_2024 (
-    "responseid" text PRIMARY KEY,
-    "mainbranch" text,
-    "age" text,
-    "employment" text,
-    "remotework" text,
-    "check" text,
-    "codingactivities" text,
-    "edlevel" text,
-    "learncode" text,
-    "learncodeonline" text,
-    "techdoc" text,
-    "yearscode" text,
-    "yearscodepro" text,
-    "devtype" text,
-    "orgsize" text,
-    "purchaseinfluence" text,
-    "buynewtool" text,
-    "buildvsbuy" text,
-    "techendorse" text,
-    "country" text,
-    "currency" text,
-    "comptotal" text,
-    "languagehaveworkedwith" text,
-    "languagewanttoworkwith" text,
-    "languageadmired" text,
-    "databasehaveworkedwith" text,
-    "databasewanttoworkwith" text,
-    "databaseadmired" text,
-    "platformhaveworkedwith" text,
-    "platformwanttoworkwith" text,
-    "platformadmired" text,
-    "webframehaveworkedwith" text,
-    "webframewanttoworkwith" text,
-    "webframeadmired" text,
-    "embeddedhaveworkedwith" text,
-    "embeddedwanttoworkwith" text,
-    "embeddedadmired" text,
-    "misctechhaveworkedwith" text,
-    "misctechwanttoworkwith" text,
-    "misctechadmired" text,
-    "toolstechhaveworkedwith" text,
-    "toolstechwanttoworkwith" text,
-    "toolstechadmired" text,
-    "newcollabtoolshaveworkedwith" text,
-    "newcollabtoolswanttoworkwith" text,
-    "newcollabtoolsadmired" text,
-    "opsyspersonal_use" text,  -- OpSysPersonal use
-    "opsysprofessional_use" text,  -- OpSysProfessional use
-    "officestackasynchaveworkedwith" text,
-    "officestackasyncwanttoworkwith" text,
-    "officestackasyncadmired" text,
-    "officestacksynchaveworkedwith" text,
-    "officestacksyncwanttoworkwith" text,
-    "officestacksyncadmired" text,
-    "aisearchdevhaveworkedwith" text,
-    "aisearchdevwanttoworkwith" text,
-    "aisearchdevadmired" text,
-    "newsosites" text,
-    "sovisitfreq" text,
-    "soaccount" text,
-    "sopartfreq" text,
-    "sohow" text,
-    "socomm" text,
-    "aiselect" text,
-    "aisent" text,
-    "aiben" text,
-    "aiacc" text,
-    "aicomplex" text,
-    "aitoolcurrently_using" text,  -- AIToolCurrently Using
-    "aitoolinterested_in_using" text,  -- AIToolInterested in Using
-    "aitoolnot_interested_in_using" text,  -- AIToolNot interested in Using
-    "ainextmuch_more_integrated" text,  -- AINextMuch more integrated
-    "ainextno_change" text,  -- AINextNo change
-    "ainextmore_integrated" text,  -- AINextMore integrated
-    "ainextless_integrated" text,  -- AINextLess integrated
-    "ainextmuch_less_integrated" text,  -- AINextMuch less integrated
-    "aithreat" text,
-    "aiethics" text,
-    "aichallenges" text,
-    "tbranch" text,
-    "icorpm" text,
-    "workexp" text,
-    "knowledge_1" text,
-    "knowledge_2" text,
-    "knowledge_3" text,
-    "knowledge_4" text,
-    "knowledge_5" text,
-    "knowledge_6" text,
-    "knowledge_7" text,
-    "knowledge_8" text,
-    "knowledge_9" text,
-    "frequency_1" text,
-    "frequency_2" text,
-    "frequency_3" text,
-    "timesearching" text,
-    "timeanswering" text,
-    "frustration" text,
-    "professionaltech" text,
-    "professionalcloud" text,
-    "professionalquestion" text,
-    "industry" text,
-    "jobsatpoints_1" text,
-    "jobsatpoints_4" text,
-    "jobsatpoints_5" text,
-    "jobsatpoints_6" text,
-    "jobsatpoints_7" text,
-    "jobsatpoints_8" text,
-    "jobsatpoints_9" text,
-    "jobsatpoints_10" text,
-    "jobsatpoints_11" text,
-    "surveylength" text,
-    "surveyease" text,
-    "convertedcompyearly" text,
-    "jobsat" text
+    "ResponseId" text PRIMARY KEY, "MainBranch" text, "Age" text, "Employment" text,
+    "RemoteWork" text, "Check" text, "CodingActivities" text, "EdLevel" text, "LearnCode" text,
+    "LearnCodeOnline" text, "TechDoc" text, "YearsCode" text, "YearsCodePro" text, "DevType" text,
+    "OrgSize" text, "PurchaseInfluence" text, "BuyNewTool" text, "BuildvsBuy" text,
+    "TechEndorse" text, "Country" text, "Currency" text, "CompTotal" text,
+    "LanguageHaveWorkedWith" text, "LanguageWantToWorkWith" text, "LanguageAdmired" text,
+    "DatabaseHaveWorkedWith" text, "DatabaseWantToWorkWith" text, "DatabaseAdmired" text,
+    "PlatformHaveWorkedWith" text, "PlatformWantToWorkWith" text, "PlatformAdmired" text,
+    "WebframeHaveWorkedWith" text, "WebframeWantToWorkWith" text, "WebframeAdmired" text,
+    "EmbeddedHaveWorkedWith" text, "EmbeddedWantToWorkWith" text, "EmbeddedAdmired" text,
+    "MiscTechHaveWorkedWith" text, "MiscTechWantToWorkWith" text, "MiscTechAdmired" text,
+    "ToolsTechHaveWorkedWith" text, "ToolsTechWantToWorkWith" text, "ToolsTechAdmired" text,
+    "NEWCollabToolsHaveWorkedWith" text, "NEWCollabToolsWantToWorkWith" text,
+    "NEWCollabToolsAdmired" text, "OpSysPersonal use" text, "OpSysProfessional use" text,
+    "OfficeStackAsyncHaveWorkedWith" text, "OfficeStackAsyncWantToWorkWith" text,
+    "OfficeStackAsyncAdmired" text, "OfficeStackSyncHaveWorkedWith" text,
+    "OfficeStackSyncWantToWorkWith" text, "OfficeStackSyncAdmired" text,
+    "AISearchDevHaveWorkedWith" text, "AISearchDevWantToWorkWith" text, "AISearchDevAdmired" text,
+    "NEWSOSites" text, "SOVisitFreq" text, "SOAccount" text, "SOPartFreq" text, "SOHow" text,
+    "SOComm" text, "AISelect" text, "AISent" text, "AIBen" text, "AIAcc" text, "AIComplex" text,
+    "AIToolCurrently Using" text, "AIToolInterested in Using" text,
+    "AIToolNot interested in Using" text, "AINextMuch more integrated" text,
+    "AINextNo change" text, "AINextMore integrated" text, "AINextLess integrated" text,
+    "AINextMuch less integrated" text, "AIThreat" text, "AIEthics" text, "AIChallenges" text,
+    "TBranch" text, "ICorPM" text, "WorkExp" text, "Knowledge_1" text, "Knowledge_2" text,
+    "Knowledge_3" text, "Knowledge_4" text, "Knowledge_5" text, "Knowledge_6" text,
+    "Knowledge_7" text, "Knowledge_8" text, "Knowledge_9" text, "Frequency_1" text,
+    "Frequency_2" text, "Frequency_3" text, "TimeSearching" text, "TimeAnswering" text,
+    "Frustration" text, "ProfessionalTech" text, "ProfessionalCloud" text,
+    "ProfessionalQuestion" text, "Industry" text, "JobSatPoints_1" text, "JobSatPoints_4" text,
+    "JobSatPoints_5" text, "JobSatPoints_6" text, "JobSatPoints_7" text, "JobSatPoints_8" text,
+    "JobSatPoints_9" text, "JobSatPoints_10" text, "JobSatPoints_11" text, "SurveyLength" text,
+    "SurveyEase" text, "ConvertedCompYearly" text, "JobSat" text
 );
+CREATE TEMP TABLE entrada_2024 (LIKE original.survey_2024) ON COMMIT DROP;
+\echo 'Lendo dados/2024/results.csv'
+\copy entrada_2024 FROM 'dados/2024/results.csv' WITH (FORMAT csv, HEADER true, ENCODING 'UTF8')
 
--- 2025: 172 colunas
-DROP TABLE IF EXISTS original.survey_2025 CASCADE;
+--- 2025: 172 colunas
+-- entrada_2025 guarda o CSV inteiro. Agora entram só os 90%,
+-- os 10% finais entram no módulo [05], para os triggers dispararem.
 CREATE TABLE original.survey_2025 (
-    "responseid" text PRIMARY KEY,
-    "mainbranch" text,
-    "age" text,
-    "edlevel" text,
-    "employment" text,
-    "employmentaddl" text,
-    "workexp" text,
-    "learncodechoose" text,
-    "learncode" text,
-    "learncodeai" text,
-    "ailearnhow" text,
-    "yearscode" text,
-    "devtype" text,
-    "orgsize" text,
-    "icorpm" text,
-    "remotework" text,
-    "purchaseinfluence" text,
-    "techendorseintro" text,
-    "techendorse_1" text,
-    "techendorse_2" text,
-    "techendorse_3" text,
-    "techendorse_4" text,
-    "techendorse_5" text,
-    "techendorse_6" text,
-    "techendorse_7" text,
-    "techendorse_8" text,
-    "techendorse_9" text,
-    "techendorse_13" text,
-    "techendorse_13_text" text,
-    "techoppose_1" text,
-    "techoppose_2" text,
-    "techoppose_3" text,
-    "techoppose_5" text,
-    "techoppose_7" text,
-    "techoppose_9" text,
-    "techoppose_11" text,
-    "techoppose_13" text,
-    "techoppose_16" text,
-    "techoppose_15" text,
-    "techoppose_15_text" text,
-    "industry" text,
-    "jobsatpoints_1" text,
-    "jobsatpoints_2" text,
-    "jobsatpoints_3" text,
-    "jobsatpoints_4" text,
-    "jobsatpoints_5" text,
-    "jobsatpoints_6" text,
-    "jobsatpoints_7" text,
-    "jobsatpoints_8" text,
-    "jobsatpoints_9" text,
-    "jobsatpoints_10" text,
-    "jobsatpoints_11" text,
-    "jobsatpoints_13" text,
-    "jobsatpoints_14" text,
-    "jobsatpoints_15" text,
-    "jobsatpoints_16" text,
-    "jobsatpoints_15_text" text,
-    "aithreat" text,
-    "newrole" text,
-    "toolcountwork" text,
-    "toolcountpersonal" text,
-    "country" text,
-    "currency" text,
-    "comptotal" text,
-    "languagechoice" text,
-    "languagehaveworkedwith" text,
-    "languagewanttoworkwith" text,
-    "languageadmired" text,
-    "languageshaveentry" text,
-    "languageswantentry" text,
-    "databasechoice" text,
-    "databasehaveworkedwith" text,
-    "databasewanttoworkwith" text,
-    "databaseadmired" text,
-    "databasehaveentry" text,
-    "databasewantentry" text,
-    "platformchoice" text,
-    "platformhaveworkedwith" text,
-    "platformwanttoworkwith" text,
-    "platformadmired" text,
-    "platformhaveentry" text,
-    "platformwantentry" text,
-    "webframechoice" text,
-    "webframehaveworkedwith" text,
-    "webframewanttoworkwith" text,
-    "webframeadmired" text,
-    "webframehaveentry" text,
-    "webframewantentry" text,
-    "devenvschoice" text,
-    "devenvshaveworkedwith" text,
-    "devenvswanttoworkwith" text,
-    "devenvsadmired" text,
-    "devenvhaveentry" text,
-    "devenvwantentry" text,
-    "sotagshaveworkedwith" text,
-    "sotagswanttoworkwith" text,
-    "sotagsadmired" text,
-    "sotagshaveentry" text,
-    "sotagswant_entry" text,  -- SOTagsWant Entry
-    "opsyspersonal_use" text,  -- OpSysPersonal use
-    "opsysprofessional_use" text,  -- OpSysProfessional use
-    "officestackasynchaveworkedwith" text,
-    "officestackasyncwanttoworkwith" text,
-    "officestackasyncadmired" text,
-    "officestackhaveentry" text,
-    "officestackwantentry" text,
-    "commplatformhaveworkedwith" text,
-    "commplatformwanttoworkwith" text,
-    "commplatformadmired" text,
-    "commplatformhaveentr" text,
-    "commplatformwantentr" text,
-    "aimodelschoice" text,
-    "aimodelshaveworkedwith" text,
-    "aimodelswanttoworkwith" text,
-    "aimodelsadmired" text,
-    "aimodelshaveentry" text,
-    "aimodelswantentry" text,
-    "soaccount" text,
-    "sovisitfreq" text,
-    "soduration" text,
-    "sopartfreq" text,
-    "so_dev_content" text,
-    "so_actions_1" text,
-    "so_actions_16" text,
-    "so_actions_3" text,
-    "so_actions_4" text,
-    "so_actions_5" text,
-    "so_actions_6" text,
-    "so_actions_9" text,
-    "so_actions_7" text,
-    "so_actions_10" text,
-    "so_actions_15" text,
-    "so_actions_15_text" text,
-    "socomm" text,
-    "sofriction" text,
-    "aiselect" text,
-    "aisent" text,
-    "aiacc" text,
-    "aicomplex" text,
-    "aitoolcurrently_partially_ai" text,  -- AIToolCurrently partially AI
-    "aitooldon_t_plan_to_use_ai_for_this_task" text,  -- AIToolDon't plan to use AI for this task
-    "aitoolplan_to_partially_use_ai" text,  -- AIToolPlan to partially use AI
-    "aitoolplan_to_mostly_use_ai" text,  -- AIToolPlan to mostly use AI
-    "aitoolcurrently_mostly_ai" text,  -- AIToolCurrently mostly AI
-    "aifrustration" text,
-    "aiexplain" text,
-    "aiagents" text,
-    "aiagentchange" text,
-    "aiagent_uses" text,
-    "agentusesgeneral" text,
-    "aiagentimpactsomewhat_agree" text,  -- AIAgentImpactSomewhat agree
-    "aiagentimpactneutral" text,
-    "aiagentimpactsomewhat_disagree" text,  -- AIAgentImpactSomewhat disagree
-    "aiagentimpactstrongly_agree" text,  -- AIAgentImpactStrongly agree
-    "aiagentimpactstrongly_disagree" text,  -- AIAgentImpactStrongly disagree
-    "aiagentchallengesneutral" text,
-    "aiagentchallengessomewhat_disagree" text,  -- AIAgentChallengesSomewhat disagree
-    "aiagentchallengesstrongly_agree" text,  -- AIAgentChallengesStrongly agree
-    "aiagentchallengessomewhat_agree" text,  -- AIAgentChallengesSomewhat agree
-    "aiagentchallengesstrongly_disagree" text,  -- AIAgentChallengesStrongly disagree
-    "aiagentknowledge" text,
-    "aiagentknowwrite" text,
-    "aiagentorchestration" text,
-    "aiagentorchwrite" text,
-    "aiagentobservesecure" text,
-    "aiagentobswrite" text,
-    "aiagentexternal" text,
-    "aiagentextwrite" text,
-    "aihuman" text,
-    "aiopen" text,
-    "convertedcompyearly" text,
-    "jobsat" text
+    "ResponseId" text PRIMARY KEY, "MainBranch" text, "Age" text, "EdLevel" text,
+    "Employment" text, "EmploymentAddl" text, "WorkExp" text, "LearnCodeChoose" text,
+    "LearnCode" text, "LearnCodeAI" text, "AILearnHow" text, "YearsCode" text, "DevType" text,
+    "OrgSize" text, "ICorPM" text, "RemoteWork" text, "PurchaseInfluence" text,
+    "TechEndorseIntro" text, "TechEndorse_1" text, "TechEndorse_2" text, "TechEndorse_3" text,
+    "TechEndorse_4" text, "TechEndorse_5" text, "TechEndorse_6" text, "TechEndorse_7" text,
+    "TechEndorse_8" text, "TechEndorse_9" text, "TechEndorse_13" text, "TechEndorse_13_TEXT" text,
+    "TechOppose_1" text, "TechOppose_2" text, "TechOppose_3" text, "TechOppose_5" text,
+    "TechOppose_7" text, "TechOppose_9" text, "TechOppose_11" text, "TechOppose_13" text,
+    "TechOppose_16" text, "TechOppose_15" text, "TechOppose_15_TEXT" text, "Industry" text,
+    "JobSatPoints_1" text, "JobSatPoints_2" text, "JobSatPoints_3" text, "JobSatPoints_4" text,
+    "JobSatPoints_5" text, "JobSatPoints_6" text, "JobSatPoints_7" text, "JobSatPoints_8" text,
+    "JobSatPoints_9" text, "JobSatPoints_10" text, "JobSatPoints_11" text, "JobSatPoints_13" text,
+    "JobSatPoints_14" text, "JobSatPoints_15" text, "JobSatPoints_16" text,
+    "JobSatPoints_15_TEXT" text, "AIThreat" text, "NewRole" text, "ToolCountWork" text,
+    "ToolCountPersonal" text, "Country" text, "Currency" text, "CompTotal" text,
+    "LanguageChoice" text, "LanguageHaveWorkedWith" text, "LanguageWantToWorkWith" text,
+    "LanguageAdmired" text, "LanguagesHaveEntry" text, "LanguagesWantEntry" text,
+    "DatabaseChoice" text, "DatabaseHaveWorkedWith" text, "DatabaseWantToWorkWith" text,
+    "DatabaseAdmired" text, "DatabaseHaveEntry" text, "DatabaseWantEntry" text,
+    "PlatformChoice" text, "PlatformHaveWorkedWith" text, "PlatformWantToWorkWith" text,
+    "PlatformAdmired" text, "PlatformHaveEntry" text, "PlatformWantEntry" text,
+    "WebframeChoice" text, "WebframeHaveWorkedWith" text, "WebframeWantToWorkWith" text,
+    "WebframeAdmired" text, "WebframeHaveEntry" text, "WebframeWantEntry" text,
+    "DevEnvsChoice" text, "DevEnvsHaveWorkedWith" text, "DevEnvsWantToWorkWith" text,
+    "DevEnvsAdmired" text, "DevEnvHaveEntry" text, "DevEnvWantEntry" text,
+    "SOTagsHaveWorkedWith" text, "SOTagsWantToWorkWith" text, "SOTagsAdmired" text,
+    "SOTagsHaveEntry" text, "SOTagsWant Entry" text, "OpSysPersonal use" text,
+    "OpSysProfessional use" text, "OfficeStackAsyncHaveWorkedWith" text,
+    "OfficeStackAsyncWantToWorkWith" text, "OfficeStackAsyncAdmired" text,
+    "OfficeStackHaveEntry" text, "OfficeStackWantEntry" text, "CommPlatformHaveWorkedWith" text,
+    "CommPlatformWantToWorkWith" text, "CommPlatformAdmired" text, "CommPlatformHaveEntr" text,
+    "CommPlatformWantEntr" text, "AIModelsChoice" text, "AIModelsHaveWorkedWith" text,
+    "AIModelsWantToWorkWith" text, "AIModelsAdmired" text, "AIModelsHaveEntry" text,
+    "AIModelsWantEntry" text, "SOAccount" text, "SOVisitFreq" text, "SODuration" text,
+    "SOPartFreq" text, "SO_Dev_Content" text, "SO_Actions_1" text, "SO_Actions_16" text,
+    "SO_Actions_3" text, "SO_Actions_4" text, "SO_Actions_5" text, "SO_Actions_6" text,
+    "SO_Actions_9" text, "SO_Actions_7" text, "SO_Actions_10" text, "SO_Actions_15" text,
+    "SO_Actions_15_TEXT" text, "SOComm" text, "SOFriction" text, "AISelect" text, "AISent" text,
+    "AIAcc" text, "AIComplex" text, "AIToolCurrently partially AI" text,
+    "AIToolDon't plan to use AI for this task" text, "AIToolPlan to partially use AI" text,
+    "AIToolPlan to mostly use AI" text, "AIToolCurrently mostly AI" text, "AIFrustration" text,
+    "AIExplain" text, "AIAgents" text, "AIAgentChange" text, "AIAgent_Uses" text,
+    "AgentUsesGeneral" text, "AIAgentImpactSomewhat agree" text, "AIAgentImpactNeutral" text,
+    "AIAgentImpactSomewhat disagree" text, "AIAgentImpactStrongly agree" text,
+    "AIAgentImpactStrongly disagree" text, "AIAgentChallengesNeutral" text,
+    "AIAgentChallengesSomewhat disagree" text, "AIAgentChallengesStrongly agree" text,
+    "AIAgentChallengesSomewhat agree" text, "AIAgentChallengesStrongly disagree" text,
+    "AIAgentKnowledge" text, "AIAgentKnowWrite" text, "AIAgentOrchestration" text,
+    "AIAgentOrchWrite" text, "AIAgentObserveSecure" text, "AIAgentObsWrite" text,
+    "AIAgentExternal" text, "AIAgentExtWrite" text, "AIHuman" text, "AIOpen" text,
+    "ConvertedCompYearly" text, "JobSat" text
 );
+CREATE TEMP TABLE entrada_2025 (LIKE original.survey_2025) ON COMMIT DROP;
+\echo 'Lendo dados/2025/results.csv'
+\copy entrada_2025 FROM 'dados/2025/results.csv' WITH (FORMAT csv, HEADER true, ENCODING 'UTF8')
 
--- ==================================================================
---                        1. carga_original
--- ==================================================================
--- descrição: carrega o CSV de UM ano na tabela original: os 90% primeiros (item 1) ou os 10%
---            finais (item 5, depois dos triggers). Divide por registro, não por linha do arquivo.
--- entrada: p_ano 2023, 2024 ou 2025; p_parte '90' ou '10';
---          p_arquivo caminho do CSV no servidor do banco (obrigatório só na parte '90').
--- saida: void (mostra as contagens com RAISE NOTICE).
-CREATE OR REPLACE FUNCTION original.carga_original(
-    p_ano     integer,
-    p_parte   text,
-    p_arquivo text DEFAULT NULL
-)
-RETURNS void
-AS $$
-DECLARE
-    v_survey text := format('original.survey_%s', p_ano);
-    v_stg    text := format('original.stg_%s', p_ano);
-    v_total  bigint;  -- registros do CSV
-    v_corte  bigint;  -- até que registro vão os 90%
-    v_n      bigint;  -- linhas inseridas agora
-BEGIN
-    IF p_parte NOT IN ('90', '10') THEN
-        RAISE EXCEPTION 'parte deve ser ''90'' ou ''10'', recebi %', p_parte;
-    END IF;
+--- Corte de 90%
+-- Por registro (campo de texto pode ter quebra de linha), na ordem do arquivo.
+CREATE TABLE original.carga (
+    ano           integer PRIMARY KEY CHECK (ano IN (2023, 2024, 2025)),
+    total_arquivo bigint  NOT NULL CHECK (total_arquivo > 0),
+    corte_90      bigint  NOT NULL,
+    CHECK (corte_90 = floor(total_arquivo * 0.9))
+);
+INSERT INTO original.carga SELECT 2023, count(*), floor(count(*) * 0.9)::bigint FROM entrada_2023;
+INSERT INTO original.carga SELECT 2024, count(*), floor(count(*) * 0.9)::bigint FROM entrada_2024;
+INSERT INTO original.carga SELECT 2025, count(*), floor(count(*) * 0.9)::bigint FROM entrada_2025;
 
-    IF to_regclass(v_survey) IS NULL THEN
-        RAISE EXCEPTION 'não existe a tabela % (ano deve ser 2023, 2024 ou 2025)', v_survey;
-    END IF;
+\echo 'Carregando os primeiros 90% nas tabelas originais'
+INSERT INTO original.survey_2023
+SELECT * FROM entrada_2023 ORDER BY ctid
+LIMIT (SELECT corte_90 FROM original.carga WHERE ano = 2023);
 
-    IF p_parte = '90' THEN
-        IF p_arquivo IS NULL THEN
-            RAISE EXCEPTION 'informe o caminho do CSV de % em p_arquivo', p_ano;
-        END IF;
+INSERT INTO original.survey_2024
+SELECT * FROM entrada_2024 ORDER BY ctid
+LIMIT (SELECT corte_90 FROM original.carga WHERE ano = 2024);
 
-        -- tabela de apoio: igual à original, guarda o CSV inteiro até os 10% serem carregados
-        EXECUTE format('CREATE TABLE IF NOT EXISTS %s (LIKE %s)', v_stg, v_survey);
-        EXECUTE format('TRUNCATE %s, %s', v_survey, v_stg);
-        EXECUTE format('COPY %s FROM %L WITH (FORMAT csv, HEADER true)', v_stg, p_arquivo);
+INSERT INTO original.survey_2025
+SELECT * FROM entrada_2025 ORDER BY ctid
+LIMIT (SELECT corte_90 FROM original.carga WHERE ano = 2025);
 
-        EXECUTE format('SELECT count(*) FROM %s', v_stg) INTO v_total;
-        v_corte := floor(v_total * 0.9);
-
-        EXECUTE format('INSERT INTO %s SELECT * FROM %s ORDER BY ctid LIMIT %s',
-                       v_survey, v_stg, v_corte);
-        GET DIAGNOSTICS v_n = ROW_COUNT;
-        RAISE NOTICE '%: % linhas no CSV, % carregadas (90%%)', p_ano, v_total, v_n;
-    ELSE
-        IF to_regclass(v_stg) IS NULL THEN
-            RAISE EXCEPTION '% não existe: rode original.carga_original(%, ''90'', arquivo) antes',
-                            v_stg, p_ano;
-        END IF;
-
-        EXECUTE format('SELECT count(*) FROM %s', v_stg) INTO v_total;
-        v_corte := floor(v_total * 0.9);
-
-        EXECUTE format('INSERT INTO %s SELECT * FROM %s ORDER BY ctid OFFSET %s',
-                       v_survey, v_stg, v_corte);
-        GET DIAGNOSTICS v_n = ROW_COUNT;
-        RAISE NOTICE '%: % linhas carregadas (10%% finais)', p_ano, v_n;
-
-        EXECUTE format('DROP TABLE %s', v_stg);
-    END IF;
-
-END;
-$$
-LANGUAGE plpgsql;
-
--- ==================================================================
---                      2. verificar_originais
--- ==================================================================
--- descrição: mostra, por ano, quantas linhas há na tabela original e quantas ainda faltam
---            carregar. Serve para conferir a carga dos 90% e dos 10%.
--- entrada: nenhuma.
--- saida: void (mostra as contagens com RAISE NOTICE).
-CREATE OR REPLACE FUNCTION original.verificar_originais()
-RETURNS void
-AS $$
-DECLARE
-    v_ano      integer;
-    v_n_origin bigint;
-    v_n_apoio  bigint;
-BEGIN
-    FOREACH v_ano IN ARRAY ARRAY[2023, 2024, 2025] LOOP
-        EXECUTE format('SELECT count(*) FROM original.survey_%s', v_ano) INTO v_n_origin;
-        IF to_regclass('original.stg_' || v_ano) IS NULL THEN
-            RAISE NOTICE '%: % linhas na tabela original (tabela de apoio já removida)', v_ano, v_n_origin;
-        ELSE
-            EXECUTE format('SELECT count(*) FROM original.stg_%s', v_ano) INTO v_n_apoio;
-            RAISE NOTICE '%: % linhas na tabela original, % no CSV, % pendentes',
-                v_ano, v_n_origin, v_n_apoio, v_n_apoio - v_n_origin;
-        END IF;
-    END LOOP;
-END;
-$$
-LANGUAGE plpgsql;
+-- ===============================================================================================================================
