@@ -19,7 +19,7 @@ build/
 solucao.sql
 
 # Pasta de teste local do entrega.sql (links para src/data)
-dados/
+/dados/
 
 .context/
 node_modules/
