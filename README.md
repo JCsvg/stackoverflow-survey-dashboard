@@ -1,23 +1,38 @@
-# Stack Overflow Survey Dashboard
+# Gabarito dev, painel da pesquisa do Stack Overflow
 
-Projeto de Banco de Dados II da UEL. O painel reúne 203.812 respostas das pesquisas de 2023 a 2025. Os filtros mostram como o uso de linguagens e as modalidades de trabalho variam por ano e área de atuação.
+[Abrir a demo](https://jcsvg.github.io/stackoverflow-survey-dashboard/)
 
-![Linguagens e modalidades de trabalho nos três anos da pesquisa](imagens/readme/surveys-painel.webp)
+Projeto de Banco de Dados II da UEL. O site reúne 203.812 respostas das pesquisas de 2023 a 2025, integradas em PostgreSQL, e faz todas as contas no navegador.
+
+![Painel no formato de cartão-resposta, com o ranking de linguagens em bolhas](imagens/readme/surveys-painel.webp)
 
 <details>
-<summary>Ver as 6.453 respostas da área de Backend em 2025</summary>
+<summary>Comparador de perfis</summary>
 
-![Ver as 6.453 respostas da área de Backend em 2025](imagens/readme/pesquisa.webp)
+![Backend, Frontend, Mobile e FullStack lado a lado](imagens/readme/surveys-perfis.webp)
 
 </details>
+
+## O que dá para fazer
+
+- Comparar até 4 áreas de atuação lado a lado.
+- Ver a participação de linguagens e bancos de 2023 a 2025, com o ranking passando ano a ano.
+- Explorar um mapa por respostas, salário mediano, trabalho remoto ou uso de uma linguagem.
+- Descobrir o que aparece junto com cada tecnologia, com o lift em relação ao recorte.
+- Marcar a própria stack e contar quantas pessoas se parecem com ela.
+- Comparar salários por experiência, modalidade, área, país ou ano (P25, mediana e P75).
+- Montar o painel inicial, reordenar os indicadores e compartilhar tudo pelo link.
+- Abrir a consulta SQL de cada análise.
 
 ## Ferramentas usadas
 
 | Ferramenta | Uso no projeto |
 | --- | --- |
-| PostgreSQL 18 e PL/pgSQL | Integração dos três anos de pesquisa, gatilhos e consultas analíticas. |
-| TypeScript, HTML e CSS | Filtros, gráficos e totais calculados no navegador. |
-| Docker Compose e mise | Inicialização do banco e execução das etapas de carga. |
+| PostgreSQL 18 e PL/pgSQL | Integração dos três anos de pesquisa, gatilhos e base do painel. |
+| TypeScript, HTML, CSS e SVG | Filtros, contagens, percentis e gráficos no navegador, sem framework. |
+| Node.js | Compactação da base (1,6 MB para 203.812 linhas) e testes. |
+| Playwright e GitHub Actions | Teste do site em Chromium e publicação no Pages. |
+| Docker Compose e mise | Inicialização do banco e etapas de carga. |
 
 ## Respostas por ano
 
@@ -27,11 +42,15 @@ Projeto de Banco de Dados II da UEL. O painel reúne 203.812 respostas das pesqu
 | 2024 | 65.437 |
 | 2025 | 49.191 |
 
-## Abrir o painel
+## Rodar e testar
 
-Com Node.js 22 e Python 3, execute `npm ci` e `npm start`. Acesse [localhost:8080](http://localhost:8080). O TypeScript lê [os totais agregados](web/dados.json) e processa os filtros no navegador.
+Com Node.js 22 e Python 3, execute `npm ci` e `npm start` e acesse [localhost:8080](http://localhost:8080).
 
-Cada resposta conta uma vez no recorte geral, mesmo que a pessoa indique várias ocupações. Uma pessoa pode marcar várias linguagens. O percentual de cada linguagem usa todas as respostas filtradas como denominador, inclusive as que omitiram linguagens. Os percentuais podem somar mais de 100%.
+- `npm test` compila e roda 8 testes das regras (filtros, percentis, perfil, URL).
+- `npm run test:tela` percorre o site em um Chromium sem janela, em 12 passos, inclusive com 360 px de largura. Use `CHROMIUM` para apontar outro executável e `URL_SITE` para testar o publicado.
+- `node tests/sql.mjs` compara 75 resultados do site com o SQL exibido, rodando no PostgreSQL carregado. Use `PSQL` para apontar outro executável.
+
+Na contagem geral cada resposta vale uma vez, mesmo que a pessoa marque várias áreas. Uma pessoa pode marcar várias linguagens, e o percentual usa todas as respostas filtradas como denominador, inclusive as que omitiram a pergunta (35,6% em 2025). A aba Evolução usa só quem marcou algo. Salários fora de US$ 1.000 a US$ 1.000.000 ficam de fora e grupos com menos de 30 não aparecem.
 
 ## Reproduzir a integração
 
@@ -40,7 +59,7 @@ Use Docker Compose, psql 18 e mise. Salve cada CSV em `dados/ANO/results.csv`, c
 1. [run.sh](run.sh) reúne os módulos 00 a 06 de [src/sql](src/sql) em [entrega.sql](entrega.sql). O psql executa a carga inteira na mesma sessão.
 2. O PostgreSQL integra 90% das linhas e cria os gatilhos. Os 10% finais entram pelo mesmo fluxo de inserção que as novas respostas.
 3. A transação confere os totais, testa atualização e remoção com savepoint e executa duas consultas analíticas.
-4. [painel.sql](src/sql/painel.sql) agrega os dados por modalidade, ano e área. Para atualizar só o JSON após mudanças no banco, execute `mise exec -- ./run.sh export`.
+4. [painel.sql](src/sql/painel.sql) cria `painel.resposta`, uma linha por resposta, sobre a qual rodam as consultas exibidas no site. [gerar.mjs](scripts/gerar.mjs) compacta essa tabela em `web/dados`. Para refazer só esses arquivos, execute `mise exec -- ./run.sh export`. O contorno do mapa sai de `npm run mapa`.
 
 ## Créditos e licença dos dados
 
@@ -48,4 +67,6 @@ Os dados são do *Stack Overflow Developer Survey*, Stack Exchange Inc., publica
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/), com o conteúdo
 de cada célula sob a [Database Contents License (DbCL) 1.0](https://opendatacommons.org/licenses/dbcl/1-0/).
 Fonte: [StackExchange/Survey](https://github.com/StackExchange/Survey/tree/main/packages/archive).
-Este repositório não redistribui os CSVs.
+Este repositório não redistribui os CSVs. A base derivada em `web/dados` traz ano, país, modalidade, experiência, salário, áreas, linguagens e bancos de cada resposta, sob a mesma ODbL 1.0.
+
+O mapa usa Natural Earth (domínio público) pelo pacote world-atlas. As fontes Libre Franklin e Courier Prime são distribuídas sob a SIL Open Font License.

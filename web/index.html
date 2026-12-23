@@ -1,43 +1,57 @@
 <!doctype html>
 <html lang="pt-BR">
-  <meta charset="UTF-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  />
-  <title>Stack Overflow | Pesquisa de desenvolvedores</title>
-  <link rel="stylesheet" href="style.css" />
-  <script defer src="app.js"></script>
-  <header>
-    <nav><strong>Stack Overflow</strong> Developer Survey</nav>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Gabarito dev | Stack Overflow Survey, 2023 a 2025</title>
+  <meta name="description" content="203.812 respostas da pesquisa de desenvolvedores do Stack Overflow, filtráveis por ano, área, país e experiência.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='%2323282d' stroke='%230f6b52' stroke-width='2'/></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="marcas" aria-hidden="true"></div>
+  <header class="topo">
+    <div>
+      <h1>Gabarito dev</h1>
+      <p>O que os desenvolvedores marcaram na pesquisa anual do Stack Overflow, de 2023 a 2025.</p>
+    </div>
+    <div class="inscricao">
+      <output id="total" aria-live="polite">0</output>
+      <span id="total-legenda">folhas no recorte</span>
+      <div id="total-bolhas" class="digitos" aria-hidden="true"></div>
+    </div>
   </header>
-  <main>
-    <h1>Perfil dos desenvolvedores</h1>
-    <form>
-      <label>Ano<select id="year"></select></label>
-      <label>Área de atuação<select id="area"></select></label>
-      <label>Modalidade<select id="mode"></select></label>
-      <button type="reset">Limpar filtros</button>
-    </form>
-    <p role="alert"></p>
-    <section id="metrics" aria-live="polite"></section>
-    <article>
-      <div class="panel">
-        <h2>Linguagens mais usadas</h2>
-        <small>Percentual das respostas filtradas, com múltipla escolha</small>
-        <div id="rank"></div>
-      </div>
-      <div class="panel">
-        <h2>Modalidade de trabalho</h2>
-        <div id="ring"></div>
-        <div id="legend"></div>
-      </div>
-    </article>
-    <footer>
-      Stack Overflow Developer Survey · 2023 a 2025 ·
-      <a
-        href="https://github.com/StackExchange/Survey/tree/main/packages/archive"
-        >Dados de origem</a
-      >
-    </footer>
-  </main>
+
+  <form id="filtros" class="identificacao" aria-label="Filtros">
+    <label>Ano <select name="ano"></select></label>
+    <label>Área de atuação <select name="area"></select></label>
+    <label>Modalidade <select name="modalidade"></select></label>
+    <label>País <select name="pais"></select></label>
+    <label>Anos programando <select name="exp"></select></label>
+    <div class="acoes">
+      <button type="button" id="limpar">Apagar filtros</button>
+      <button type="button" id="copiar">Copiar link</button>
+    </div>
+  </form>
+
+  <nav id="cadernos" aria-label="Análises"></nav>
+  <p id="estado" role="status">Lendo as folhas de resposta...</p>
+  <main id="folha" tabindex="-1"></main>
+
+  <footer>
+    <details>
+      <summary>Como ler estes números</summary>
+      <ul>
+        <li>A pesquisa é voluntária e respondida por quem chegou até ela pelo Stack Overflow. Ela não é uma amostra do mercado de trabalho.</li>
+        <li>O questionário mudou de um ano para outro. Em 2025 a lista de áreas, linguagens e bancos é diferente, e parte da variação vem disso.</li>
+        <li>Em 2025, 35,6% das respostas não marcaram nenhuma linguagem (2,3% em 2023). A aba Evolução calcula sobre quem marcou. As demais usam todas as respostas do recorte, então os percentuais de 2025 saem menores.</li>
+        <li>Uma pessoa pode marcar várias áreas, linguagens e bancos. Por isso os percentuais somam mais de 100%.</li>
+        <li>Salário é o total anual convertido para dólar pelo próprio Stack Overflow. Valores abaixo de US$ 1.000 ou acima de US$ 1.000.000 ficam de fora, e grupos com menos de 30 salários não são exibidos.</li>
+        <li>Experiência é o total de anos programando, a única medida presente nos três anos.</li>
+      </ul>
+    </details>
+    <p>Dados do Stack Overflow Developer Survey, Stack Exchange Inc., sob a <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. A base derivada deste site segue a mesma licença. <a href="https://github.com/StackExchange/Survey/tree/main/packages/archive">Arquivos de origem</a> e <a href="https://github.com/JCsvg/stackoverflow-survey-dashboard">código do projeto</a>.</p>
+  </footer>
+</body>
 </html>

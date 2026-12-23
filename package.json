@@ -1,10 +1,20 @@
 {
   "private": true,
   "scripts": {
-    "build": "tsc web/app.ts --strict --target es2022 --lib es2022,dom",
-    "start": "npm run build && python3 -m http.server 8080 --bind 127.0.0.1 -d web"
+    "build": "tsc",
+    "mapa": "node scripts/mapa.mjs",
+    "test": "tsc && node --test tests/*.test.mjs",
+    "test:tela": "node tests/tela.mjs",
+    "start": "tsc && python3 -m http.server 8080 --bind 127.0.0.1 -d web"
   },
   "devDependencies": {
-    "typescript": "5.9.3"
-  }
+    "@fontsource/courier-prime": "^5.3.1",
+    "@fontsource/libre-franklin": "^5.3.1",
+    "d3-geo": "^3.1.2",
+    "playwright-core": "^1.66.1",
+    "topojson-client": "^3.1.0",
+    "typescript": "5.9.3",
+    "world-atlas": "^2.0.2"
+  },
+  "type": "module"
 }
