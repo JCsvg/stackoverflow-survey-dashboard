@@ -39,13 +39,14 @@ let mapa: [string, string][] | undefined;
 let timer: number | undefined;
 
 /* ---------- peças ---------- */
-function linhasBolha(itens: Item[], total: number, limite = 10): HTMLElement {
-  const caixa = el("div");
+function barras(itens: Item[], total: number, limite = 10): HTMLElement {
+  const caixa = el("div", { className: "barras" });
+  const maior = Math.max(1, ...itens.slice(0, limite).map((x) => x.n));
   for (const { nome, n } of itens.slice(0, limite)) {
     const cheio = el("i");
-    cheio.style.width = (total ? (100 * n) / total : 0) + "%";
+    cheio.style.width = (100 * n) / maior + "%";
     caixa.append(el("div", { className: "linha", title: `${num(n)} de ${num(total)} respostas` },
-      el("span", {}, rotulo(nome)), el("span", { className: "bolhas", "aria-hidden": "true" }, cheio), el("b", {}, pct(n, total))));
+      el("span", {}, rotulo(nome)), el("span", { className: "barra", "aria-hidden": "true" }, cheio), el("b", {}, pct(n, total))));
   }
   if (!itens.length) caixa.append(el("p", { className: "alerta" }, "Nenhuma folha marcada neste recorte. Apague um filtro."));
   return caixa;
@@ -55,7 +56,7 @@ const pouca = (n: number) =>
   n > 0 && n < AMOSTRA_MINIMA ? [el("p", { className: "nota alerta" }, `Só ${num(n)} respostas. Com menos de ${AMOSTRA_MINIMA}, qualquer percentual oscila demais.`)] : [];
 function sql(consulta: string) {
   const copiar = el("button", { type: "button", onclick: () => copiarTexto(consulta, copiar) }, "Copiar consulta");
-  return el("details", { className: "sql" }, el("summary", {}, "Ver a consulta SQL"), el("pre", {}, consulta), copiar);
+  return el("details", { className: "sql" }, el("summary", {}, "Ver SQL"), el("pre", {}, consulta), copiar);
 }
 async function copiarTexto(t: string, botao: HTMLButtonElement) {
   const antes = botao.textContent;
@@ -66,6 +67,21 @@ async function copiarTexto(t: string, botao: HTMLButtonElement) {
     botao.textContent = "Selecione e copie manualmente";
   }
   setTimeout(() => (botao.textContent = antes), 1600);
+}
+/** Cartão do gráfico: abas de público, consulta e link no alto. */
+const PUBLICOS = ["Backend", "Frontend", "Mobile", "FullStack"];
+function cartao(consulta: string, ...corpo: Filho[]) {
+  const aba = (nome: string, area?: string) =>
+    el("button", { type: "button", "aria-pressed": e.filtro.area === area, onclick: () => mudar({ filtro: { ...e.filtro, area } }) }, nome);
+  const link = el("button", { type: "button", className: "link", onclick: () => copiarTexto(location.href, link) }, "Copiar link");
+  return el("div", { className: "cartao" },
+    el("div", { className: "abas", role: "group", "aria-label": "Público" }, aba("Todos"), ...PUBLICOS.map((a) => aba(a, a)), sql(consulta), link),
+    el("div", { className: "corpo" }, ...corpo));
+}
+function secao(numero: string, titulo: string, ...conteudo: Filho[]) {
+  return el("section", { id: "s" + numero.replace(".", "-") },
+    el("h2", { className: "titulo" }, el("span", {}, titulo), el("i", { "aria-hidden": "true" }), el("span", {}, numero)),
+    ...conteudo);
 }
 function seletor(rotuloCampo: string, valor: string, opcoes: [string, string][], mudar: (v: string) => void) {
   const s = el("select", { onchange: () => mudar(s.value) });
@@ -78,7 +94,7 @@ function marcacoes(titulo: string, nomes: string[], marcadas: string[], mudar: (
     const caixa = el("input", { type: "checkbox", checked: marcadas.includes(nome), value: nome, name: titulo });
     caixa.disabled = !caixa.checked && marcadas.length >= maximo;
     caixa.onchange = () => mudar(caixa.checked ? [...marcadas, nome] : marcadas.filter((x) => x !== nome));
-    f.append(el("label", { className: "bolha" }, caixa, rotulo(nome)));
+    f.append(el("label", { className: "marcar" }, caixa, rotulo(nome)));
   }
   return f;
 }
@@ -105,30 +121,31 @@ function corpoBloco(id: string, rs: number[]): Filho[] {
   if (id === "linguagens" || id === "bancos") {
     const c = contar(base, rs, id);
     return [
-      nota(`Percentual sobre ${num(c.total)} respostas. ${num(c.vazias)} não marcaram nenhuma opção e continuam no denominador. Cada bolha vale 2,5%.`),
-      linhasBolha(c.itens, c.total), sql(sqlTecnologias(f, id)),
+      nota(`Percentual sobre ${num(c.total)} respostas. ${num(c.vazias)} não marcaram nenhuma opção e continuam no denominador.`),
+      cartao(sqlTecnologias(f, id), barras(c.itens, c.total)),
     ];
   }
   if (id === "modalidade") {
     const itens = contarModalidade(base, rs);
-    return [nota(`Sobre ${num(rs.length)} respostas, incluindo quem não informou.`), linhasBolha(itens, rs.length), sql(sqlContagem(f, "modalidade"))];
+    return [nota(`Sobre ${num(rs.length)} respostas, incluindo quem não informou.`), cartao(sqlContagem(f, "modalidade"), barras(itens, rs.length))];
   }
   if (id === "experiencia") {
     const c = contarExperiencia(base, rs);
-    return [nota(`${num(c.vazias)} respostas sem essa informação ficam fora das faixas.`), linhasBolha(c.itens, rs.length), sql(sqlExperiencia(f))];
+    return [nota(`${num(c.vazias)} respostas sem essa informação ficam fora das faixas.`), cartao(sqlExperiencia(f), barras(c.itens, rs.length))];
   }
   if (id === "paises") {
     const itens = porPais(base, rs).map((l, k) => ({ nome: base.paises[k], n: l.length }))
       .filter((x) => x.n).sort((a, z) => z.n - a.n);
-    return [nota(`${num(itens.length)} países ou "Não informado" no recorte. Os 10 maiores:`), linhasBolha(itens, rs.length), sql(sqlContagem(f, "pais"))];
+    return [nota(`${num(itens.length)} países ou "Não informado" no recorte. Os 10 maiores:`), cartao(sqlContagem(f, "pais"), barras(itens, rs.length))];
   }
   const s = salarios(base, rs);
-  const corpo: Filho[] = [nota(`${num(s.n)} salários válidos. ${num(s.semDado)} respostas sem salário ou fora dos limites.`)];
-  corpo.push(s.n < AMOSTRA_MINIMA
-    ? el("p", { className: "alerta" }, "Amostra pequena demais para calcular salário.")
-    : el("div", { className: "resultado" },
-        ...([["25% ganham até", s.p25], ["Mediana", s.mediana], ["75% ganham até", s.p75]] as const).map(([t, v]) => el("div", {}, t, el("b", {}, usd(v))))));
-  return [...corpo, sql(sqlSalario(f))];
+  return [
+    nota(`${num(s.n)} salários válidos. ${num(s.semDado)} respostas sem salário ou fora dos limites.`),
+    cartao(sqlSalario(f), s.n < AMOSTRA_MINIMA
+      ? el("p", { className: "alerta" }, "Amostra pequena demais para calcular salário.")
+      : el("div", { className: "resultado" },
+          ...([["25% ganham até", s.p25], ["Mediana", s.mediana], ["75% ganham até", s.p75]] as const).map(([t, v]) => el("div", {}, t, el("b", {}, usd(v)))))),
+  ];
 }
 function vistaPainel(rs: number[]): Filho[] {
   const fora = BLOCOS.filter((b) => !e.blocos.includes(b));
@@ -141,12 +158,12 @@ function vistaPainel(rs: number[]): Filho[] {
     ...BLOCOS.map((id) => {
       const caixa = el("input", { type: "checkbox", checked: e.blocos.includes(id), value: id, name: "bloco" });
       caixa.onchange = () => mudar({ blocos: caixa.checked ? [...e.blocos, id] : e.blocos.filter((x) => x !== id) });
-      return el("label", { className: "bolha" }, caixa, NOMES_BLOCOS[id]);
+      return el("label", { className: "marcar" }, caixa, NOMES_BLOCOS[id]);
     }));
   const blocos = e.blocos.map((id, i) => {
     const nome = NOMES_BLOCOS[id as keyof typeof NOMES_BLOCOS];
     return el("section", { className: "bloco", "data-bloco": id },
-      el("div", { className: "cabeca" }, el("h2", {}, nome),
+      el("div", { className: "cabeca" }, el("h3", {}, nome),
         el("div", {},
           el("button", { type: "button", disabled: i === 0, "aria-label": `Subir ${nome}`, onclick: () => mover(i, -1) }, "Subir"),
           el("button", { type: "button", disabled: i === e.blocos.length - 1, "aria-label": `Descer ${nome}`, onclick: () => mover(i, 1) }, "Descer"))),
@@ -163,14 +180,14 @@ function vistaPerfis(): Filho[] {
     return { area, k, rs, c: contar(base, rs, e.tipo), s: salarios(base, rs), m: contarModalidade(base, rs) };
   });
   const escolha = [marcacoes("Perfis lado a lado (até 4)", base.areas, e.perfis, (perfis) => mudar({ perfis }), 4), escolhaTipo()];
-  if (!lados.length) return [el("h2", {}, "Comparador de perfis"), ...escolha, nota("Marque ao menos um perfil.")];
+  if (!lados.length) return [...escolha, nota("Marque ao menos um perfil.")];
   const media = new Map<string, number>();
   for (const l of lados) for (const x of l.c.itens) media.set(x.nome, (media.get(x.nome) ?? 0) + x.n / l.c.total);
   const topo = [...media].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n]) => n);
   const parte = (l: (typeof lados)[number], nome: string) => (l.c.itens.find((x) => x.nome === nome)?.n ?? 0) / (l.c.total || 1);
   const marca = (k: number) => el("i", { className: `marca p${k + 1}`, "aria-hidden": "true" });
   return [
-    el("h2", {}, "Comparador de perfis"), ...escolha,
+    ...escolha,
     nota("O filtro de área não vale aqui, cada coluna é uma área. Os demais filtros valem para todas. Quem marcou duas áreas entra nas duas colunas."),
     tabela(["", ...lados.map((l) => l.area)], [
       ["Cor e forma", ...lados.map((l) => marca(l.k))],
@@ -224,7 +241,7 @@ function vistaEvolucao(): Filho[] {
   const desenhar = (k: number) => {
     titulo.textContent = `Ranking de ${ANOS[k]}`;
     const itens = fixos.map((nome) => ({ nome, n: parte(k, nome) * responderam[k] })).sort((a, b) => b.n - a.n);
-    quadro.replaceChildren(linhasBolha(itens, responderam[k], 12));
+    quadro.replaceChildren(barras(itens, responderam[k], 12));
   };
   const tocar = el("button", { type: "button", onclick: () => {
     clearInterval(timer);
@@ -237,7 +254,7 @@ function vistaEvolucao(): Filho[] {
   } }, "Passar os três anos");
   desenhar(2);
   return [
-    el("h2", {}, "Evolução das tecnologias"), escolhaTipo(),
+    escolhaTipo(),
     nota(`Participação em cada ano entre quem marcou ao menos uma opção de ${TIPOS[e.tipo]}. O filtro de ano não vale aqui. Uma opção que não existia no questionário de um ano aparece como 0%.`),
     tabela(["Ano", "Respostas", "Marcaram algo", "Pularam a pergunta"], ANOS.map((ano, k) => [
       String(ano), num(porAno[k].total), num(responderam[k]), pct(porAno[k].vazias, porAno[k].total),
@@ -260,7 +277,7 @@ const NO_MAPA: Record<string, string> = {
   "Libyan Arab Jamahiriya": "Libya", "Côte d'Ivoire": "Côte d'Ivoire", "Democratic Republic of the Congo": "Dem. Rep. Congo",
   "Congo, Republic of the...": "Congo", "Central African Republic": "Central African Rep.",
 };
-const RAMPA = ["#d5eadf", "#a3d2bd", "#66b394", "#2b8c6c", "#0b5a43"];
+const RAMPA = ["#cfe3f8", "#9cc6f0", "#63a4e4", "#1b75d0", "#0d4a8a"];
 function vistaMapa(): Filho[] {
   const filtro: Filtro = { ...e.filtro, pais: undefined };
   const grupo = porPais(base, linhas(base, filtro));
@@ -301,13 +318,12 @@ function vistaMapa(): Filho[] {
       el("div", { className: "cabeca" }, el("h2", {}, e.filtro.pais), el("div", {}, el("button", { type: "button", onclick: () => escolher(undefined) }, "Voltar ao mundo"))),
       nota(`${num(rs.length)} respostas. ${s.n >= AMOSTRA_MINIMA ? `Salário mediano de ${usd(s.mediana)} em ${num(s.n)} salários válidos.` : "Poucos salários para calcular a mediana."}`),
       ...pouca(rs.length),
-      el("h3", {}, "Linguagens"), linhasBolha(contar(base, rs, "linguagens").itens, rs.length, 8),
-      el("h3", {}, "Modalidade"), linhasBolha(contarModalidade(base, rs), rs.length),
+      el("h3", {}, "Linguagens"), barras(contar(base, rs, "linguagens").itens, rs.length, 8),
+      el("h3", {}, "Modalidade"), barras(contarModalidade(base, rs), rs.length),
       sql(sqlTecnologias({ ...filtro, pais: e.filtro.pais }, "linguagens", 8))));
   }
   return [
-    el("h2", {}, "Respostas pelo mundo"),
-    seletor("Pintar o mapa por", e.metrica, [["respostas", "Número de respostas"], ["salario", "Salário mediano"], ["remoto", "% em trabalho remoto"],
+        seletor("Pintar o mapa por", e.metrica, [["respostas", "Número de respostas"], ["salario", "Salário mediano"], ["remoto", "% em trabalho remoto"],
       ...base.linguagens.map((l): [string, string] => [l, `% que usa ${l}`])], (metrica) => mudar({ metrica })),
     nota(`Clique em um país, ou use o filtro "País". Fora a contagem, só entram países com pelo menos ${AMOSTRA_MINIMA} respostas. Países pequenos demais para o contorno 1:110m aparecem só na tabela.`),
     g as unknown as Node,
@@ -330,7 +346,7 @@ function vistaCombinacoes(rs: number[]): Filho[] {
   const tech = nomes.includes(e.tech) ? e.tech : nomes[0];
   const c = combinacoes(base, rs, e.tipo, tech);
   return [
-    el("h2", {}, "Quem usa junto"), escolhaTipo(),
+    escolhaTipo(),
     seletor("Partindo de", tech, nomes.map((n): [string, string] => [n, n]), (v) => mudar({ tech: v })),
     nota(`${num(c.base)} das ${num(c.total)} respostas do recorte marcaram ${tech}. A lista mostra o que mais aparece com essa opção.`),
     ...pouca(c.base),
@@ -355,7 +371,7 @@ function vistaEu(rs: number[]): Filho[] {
     sql(sqlPerfil(e.filtro, e.minhas, e.meusBancos)),
   ] : [nota("Marque pelo menos uma linguagem ou um banco para ver quantas pessoas se parecem com você.")];
   return [
-    el("h2", {}, "Preencha o seu cartão"), ...resultado,
+    ...resultado,
     marcacoes("Linguagens que você usa", ordem("linguagens"), e.minhas, (minhas) => mudar({ minhas })),
     marcacoes("Bancos que você usa", ordem("bancos"), e.meusBancos, (meusBancos) => mudar({ meusBancos })),
   ];
@@ -379,8 +395,7 @@ function vistaSalarios(rs: number[]): Filho[] {
   const teto = Math.max(1, ...dados.map((d) => d.s.p75));
   const todos = salarios(base, rs);
   return [
-    el("h2", {}, "Comparação salarial"),
-    seletor("Comparar por", e.por, DIMENSOES, (v) => mudar({ por: v as Dimensao })),
+        seletor("Comparar por", e.por, DIMENSOES, (v) => mudar({ por: v as Dimensao })),
     nota(`No recorte atual: ${todos.n >= AMOSTRA_MINIMA ? `mediana de ${usd(todos.mediana)} em ${num(todos.n)} salários` : "poucos salários para uma mediana"}. O filtro da dimensão comparada é ignorado. Comparar países em dólar não considera custo de vida.`),
     nota(`A barra vai do 25º ao 75º percentil e o ponto marca a mediana. ${escondidos} grupo(s) com menos de ${AMOSTRA_MINIMA} salários ficaram de fora.${e.por === "pais" ? " Aparecem os 20 países de maior mediana." : ""}`),
     tabela([DIMENSOES.find((d) => d[0] === e.por)![1], `De 0 a ${usd(teto)}`, "P25", "Mediana", "P75", "Salários", "Sem salário"], dados.map((d) => {
@@ -394,10 +409,33 @@ function vistaSalarios(rs: number[]): Filho[] {
 
 /* ---------- estado e desenho ---------- */
 const NOMES_VISTAS: Record<(typeof VISTAS)[number], string> = {
-  painel: "Meu painel", perfis: "Comparar perfis", evolucao: "Evolução", mapa: "Mapa",
-  combinacoes: "Combinações", eu: "Meu cartão", salarios: "Salários",
+  perfil: "Perfil", tecnologia: "Tecnologia", trabalho: "Trabalho", salarios: "Salários",
+  mapa: "Mapa", eu: "Minha stack", metodo: "Método",
 };
-const IGNORA: Partial<Record<Estado["vista"], keyof Filtro>> = { perfis: "area", evolucao: "ano" };
+type Secao = [string, (rs: number[]) => Filho[]];
+const CAPITULOS: Record<(typeof VISTAS)[number], Secao[]> = {
+  perfil: [
+    ["Anos programando", (rs) => [...pouca(rs.length), ...corpoBloco("experiencia", rs)]],
+    ["De onde responderam", (rs) => corpoBloco("paises", rs)],
+    ["Comparar perfis", vistaPerfis],
+  ],
+  tecnologia: [
+    ["Tecnologias mais usadas", (rs) => [
+      ...pouca(rs.length), el("h3", {}, "Linguagens mais usadas"), ...corpoBloco("linguagens", rs),
+      el("h3", {}, "Bancos de dados mais usados"), ...corpoBloco("bancos", rs),
+    ]],
+    ["O que aparece junto", vistaCombinacoes],
+    ["Evolução por ano", vistaEvolucao],
+  ],
+  trabalho: [["Modalidade de trabalho", (rs) => [...pouca(rs.length), ...corpoBloco("modalidade", rs)]]],
+  salarios: [
+    ["Salário anual", (rs) => corpoBloco("salario", rs)],
+    ["Comparação salarial", vistaSalarios],
+  ],
+  mapa: [["Respostas pelo mundo", vistaMapa]],
+  eu: [["Preencha o seu cartão", vistaEu], ["Monte o seu painel", vistaPainel]],
+  metodo: [["Como ler estes números", () => [($("#metodo") as HTMLTemplateElement).content.cloneNode(true)]]],
+};
 const CHAVE = "gabarito-dev:blocos";
 
 function mudar(parte: Partial<Estado>) {
@@ -413,36 +451,33 @@ function desenhar() {
   // guarda o foco para quem navega por teclado continuar no mesmo controle
   const ativo = document.activeElement as HTMLInputElement | null;
   const folha = $("#folha");
+  const identificar = (c: Element) => c.getAttribute("aria-label") ?? c.closest("label")?.firstChild?.textContent ?? c.textContent;
   const chave = ativo && folha.contains(ativo)
-    ? { tag: ativo.tagName, nome: ativo.name, valor: ativo.value, rotulo: ativo.getAttribute("aria-label") ?? ativo.closest("label")?.firstChild?.textContent ?? ativo.textContent }
+    ? { tag: ativo.tagName, nome: ativo.name, valor: ativo.value, rotulo: identificar(ativo), secao: ativo.closest("section[id]")?.id }
     : undefined;
   const rs = linhas(base, e.filtro);
   $("#total").textContent = num(rs.length);
-  const digitos = String(rs.length).padStart(6, "0");
-  const colunas = $("#total-bolhas");
-  if (!colunas.children.length) colunas.append(...Array.from(digitos, () => el("i")));
-  Array.from(colunas.children).forEach((c, i) => (c as HTMLElement).style.setProperty("--d", digitos[i]));
 
-  for (const s of document.querySelectorAll<HTMLSelectElement>("#filtros select")) {
-    const k = s.name as keyof Filtro;
-    s.value = String(e.filtro[k] ?? "");
-    s.disabled = IGNORA[e.vista] === k;
-  }
+  for (const s of document.querySelectorAll<HTMLSelectElement>("#filtros select"))
+    s.value = String(e.filtro[s.name as keyof Filtro] ?? "");
   for (const b of document.querySelectorAll<HTMLButtonElement>("#cadernos button")) {
     if (b.dataset.vista === e.vista) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   }
-  const vistas = {
-    painel: () => vistaPainel(rs), perfis: vistaPerfis, evolucao: vistaEvolucao, mapa: vistaMapa,
-    combinacoes: () => vistaCombinacoes(rs), eu: () => vistaEu(rs), salarios: () => vistaSalarios(rs),
-  };
+  const capitulo = VISTAS.indexOf(e.vista) + 1;
+  $("#titulo-nome").textContent = NOMES_VISTAS[e.vista];
+  $("#titulo-numero").textContent = String(capitulo);
+  const secoes = CAPITULOS[e.vista];
+  $("#sumario").replaceChildren(...secoes.map(([nome], k) => el("li", {}, el("button", {
+    type: "button", onclick: () => $(`#s${capitulo}-${k + 1}`).scrollIntoView({ behavior: "smooth" }),
+  }, `${capitulo}.${k + 1} ${nome}`))));
   const rolagem = scrollY;
-  folha.replaceChildren(...vistas[e.vista]());
+  folha.replaceChildren(...secoes.map(([nome, fazer], k) => secao(`${capitulo}.${k + 1}`, nome, ...fazer(rs))));
   scrollTo(0, rolagem);
   if (chave) {
-    const alvo = [...folha.querySelectorAll<HTMLInputElement>(chave.tag)].find((c) =>
-      chave.tag === "INPUT" ? c.name === chave.nome && c.value === chave.valor
-        : (c.getAttribute("aria-label") ?? c.closest("label")?.firstChild?.textContent ?? c.textContent) === chave.rotulo);
+    const raiz = (chave.secao && folha.querySelector("#" + chave.secao)) || folha;
+    const alvo = [...raiz.querySelectorAll<HTMLInputElement>(chave.tag)].find((c) =>
+      chave.tag === "INPUT" ? c.name === chave.nome && c.value === chave.valor : identificar(c) === chave.rotulo);
     alvo?.focus({ preventScroll: true });
   }
 }
@@ -488,9 +523,13 @@ async function iniciar() {
     mudar({ filtro: f });
   };
   $("#limpar").onclick = () => mudar({ filtro: {} });
-  $("#copiar").onclick = (ev) => copiarTexto(location.href, ev.currentTarget as HTMLButtonElement);
+  $("#tema").onclick = () => {
+    const raiz = document.documentElement;
+    raiz.dataset.t = raiz.dataset.t === "dark" ? "light" : "dark";
+    try { localStorage.setItem("gabarito-dev:tema", raiz.dataset.t); } catch { /* segue o tema do sistema */ }
+  };
   $("#cadernos").append(...VISTAS.map((v) =>
-    el("button", { type: "button", "data-vista": v, onclick: () => mudar({ vista: v }) }, NOMES_VISTAS[v])));
+    el("button", { type: "button", "data-vista": v, onclick: () => { mudar({ vista: v }); scrollTo(0, 0); } }, NOMES_VISTAS[v])));
 
   const ler = () => {
     e = deURL(location.hash.slice(1), base);

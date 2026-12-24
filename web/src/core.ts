@@ -206,7 +206,9 @@ export function perfil(b: Base, rs: number[], ling: string[], bancos: string[]):
 }
 
 /* ---------- Estado na URL ---------- */
-export const VISTAS = ["painel", "perfis", "evolucao", "mapa", "combinacoes", "eu", "salarios"] as const;
+export const VISTAS = ["perfil", "tecnologia", "trabalho", "salarios", "mapa", "eu", "metodo"] as const;
+// links antigos continuam abrindo o capítulo que hoje tem aquele conteúdo
+const VISTAS_ANTIGAS: Record<string, (typeof VISTAS)[number]> = { painel: "eu", perfis: "perfil", evolucao: "tecnologia", combinacoes: "tecnologia" };
 export const BLOCOS = ["linguagens", "bancos", "modalidade", "experiencia", "paises", "salario"] as const;
 export type Estado = {
   vista: (typeof VISTAS)[number];
@@ -221,7 +223,7 @@ export type Estado = {
   por: Dimensao;
 };
 export const inicial = (): Estado => ({
-  vista: "painel",
+  vista: "tecnologia",
   filtro: {},
   blocos: ["linguagens", "modalidade", "bancos"],
   perfis: ["Backend", "Frontend", "Mobile", "FullStack"],
@@ -254,7 +256,7 @@ export function deURL(texto: string, meta: Meta): Estado {
   const e = inicial();
   const um = <T extends string>(k: string, validos: readonly T[], padrao: T): T =>
     validos.includes(p.get(k) as T) ? (p.get(k) as T) : padrao;
-  e.vista = um("vista", VISTAS, e.vista);
+  e.vista = um("vista", VISTAS, VISTAS_ANTIGAS[p.get("vista") ?? ""] ?? e.vista);
   e.tipo = um("tipo", ["linguagens", "bancos"] as const, e.tipo);
   e.por = um("por", ["experiencia", "modalidade", "area", "pais", "ano"] as const, e.por);
   const ano = Number(p.get("ano"));

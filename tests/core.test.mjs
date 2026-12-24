@@ -65,7 +65,9 @@ test("o estado vai e volta pela URL e descarta valores inválidos", () => {
   assert.deepEqual(c.deURL(c.paraURL(e), meta), e);
   assert.equal(c.paraURL(c.inicial()), "");
   const ruim = c.deURL("vista=x&ano=1999&pais=Narnia&blocos=salario|foo|salario&perfis=Backend|QA|Jogos|Mobile|IHC", meta);
-  assert.equal(ruim.vista, "painel");
+  assert.equal(ruim.vista, "tecnologia");
+  assert.equal(c.deURL("vista=evolucao", meta).vista, "tecnologia");
+  assert.equal(c.deURL("vista=painel", meta).vista, "eu");
   assert.deepEqual(ruim.filtro, {});
   assert.deepEqual(ruim.blocos, ["salario"]);
   assert.equal(ruim.perfis.length, 4);

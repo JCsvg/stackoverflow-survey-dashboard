@@ -35,7 +35,7 @@ try {
   const total = () => p.locator("#total").textContent();
 
   await p.goto(url);
-  await p.locator("[data-bloco]").first().waitFor();
+  await p.locator(".linha").first().waitFor();
   await passo("carrega as 203.812 respostas", async () => assert.equal(await total(), "203.812"));
   if (fotos) await p.screenshot({ path: `${fotos}/surveys-depois.png` });
 
@@ -45,12 +45,19 @@ try {
     assert.notEqual(await total(), "203.812");
     assert.match(p.url(), /ano=2025&area=Backend/);
   });
+  await passo("abas do cartão filtram a área", async () => {
+    await p.locator(".abas").first().getByRole("button", { name: "Mobile" }).click();
+    assert.match(p.url(), /area=Mobile/);
+    await p.locator(".abas").first().getByRole("button", { name: "Todos" }).click();
+  });
   await passo("construtor adiciona, reordena e persiste o painel", async () => {
+    await caderno("Minha stack");
     await p.getByRole("checkbox", { name: "Salário anual" }).check();
     await p.getByRole("button", { name: "Subir Salário anual" }).click();
     const ordem = await p.locator("[data-bloco]").evaluateAll((n) => n.map((x) => x.dataset.bloco));
     assert.deepEqual(ordem, ["linguagens", "modalidade", "salario", "bancos"]);
-    await p.goto(url);
+    await p.goto(url + "#vista=eu");
+    await p.reload();
     await p.locator("[data-bloco]").first().waitFor();
     assert.deepEqual(await p.locator("[data-bloco]").evaluateAll((n) => n.map((x) => x.dataset.bloco)), ordem);
   });
@@ -58,7 +65,7 @@ try {
     await p.selectOption("select[name=pais]", "Brazil");
     await p.locator("details.sql summary").first().click();
     assert.match(await p.locator("details.sql pre").first().textContent(), /pais = 'Brazil'/);
-    await p.getByRole("button", { name: "Copiar link" }).click();
+    await p.getByRole("button", { name: "Copiar link" }).first().click();
     const link = await p.evaluate(() => navigator.clipboard.readText());
     const antes = await total();
     const outra = await contexto.newPage();
@@ -70,13 +77,12 @@ try {
   });
   const foto = async (nome) => fotos && p.screenshot({ path: `${fotos}/surveys-${nome}.png`, fullPage: true });
   await passo("comparador mostra 4 perfis", async () => {
-    await caderno("Comparar perfis");
-    assert.equal(await p.locator("#folha table").first().locator("thead th").count(), 5);
-    assert.ok(await p.locator("select[name=area]").isDisabled());
+    await caderno("Perfil");
+    assert.equal(await p.locator("#s1-3 table").first().locator("thead th").count(), 5);
     await foto("perfis");
   });
   await passo("evolução desenha 8 gráficos e anima o ranking", async () => {
-    await caderno("Evolução");
+    await caderno("Tecnologia");
     assert.equal(await p.locator("#folha svg").count(), 8);
     await p.getByRole("button", { name: "Passar os três anos" }).click();
     await p.getByRole("heading", { name: "Ranking de 2023" }).waitFor();
@@ -93,40 +99,39 @@ try {
     await foto("mapa");
   });
   await passo("combinações partem da tecnologia escolhida", async () => {
-    await caderno("Combinações");
+    await caderno("Tecnologia");
     await p.getByLabel("Partindo de").selectOption("Rust");
-    assert.match(await p.locator("#folha table thead").textContent(), /Rust/);
+    assert.match(await p.locator("#s2-2 table thead").textContent(), /Rust/);
     await foto("combinacoes");
   });
   await passo("meu cartão conta perfis semelhantes", async () => {
-    await caderno("Meu cartão");
+    await caderno("Minha stack");
     await p.getByRole("checkbox", { name: "TypeScript", exact: true }).check();
     await p.getByRole("checkbox", { name: "PostgreSQL", exact: true }).check();
-    assert.match(await p.locator(".resultado").textContent(), /usam tudo/);
+    assert.match(await p.locator("#s6-1 .resultado").textContent(), /usam tudo/);
     assert.equal(await p.evaluate(() => document.activeElement.value), "PostgreSQL", "o foco continua na marcação");
     await foto("cartao");
   });
   await passo("salários por modalidade e por país", async () => {
     await caderno("Salários");
     await p.getByLabel("Comparar por").selectOption("modalidade");
-    assert.ok((await p.locator("#folha tbody tr").count()) >= 3);
+    assert.ok((await p.locator("#s4-2 tbody tr").count()) >= 3);
     await p.getByLabel("Comparar por").selectOption("pais");
-    assert.equal(await p.locator("#folha tbody tr").count(), 20);
+    assert.equal(await p.locator("#s4-2 tbody tr").count(), 20);
     await foto("salarios");
   });
   await passo("recorte vazio avisa em vez de quebrar", async () => {
-    await caderno("Meu painel");
     await p.goto(url + "#pais=Palau&ano=2025&area=IHC&exp=0+a+2");
     await p.getByText("Nenhuma folha marcada").first().waitFor();
   });
   await passo("celular de 360 px não rola para o lado", async () => {
     await p.setViewportSize({ width: 360, height: 780 });
-    for (const vista of ["painel", "perfis", "evolucao", "mapa", "combinacoes", "eu", "salarios"]) {
+    for (const vista of ["perfil", "tecnologia", "trabalho", "salarios", "mapa", "eu", "metodo"]) {
       await p.goto(`${url}#vista=${vista}&minhas=Python`);
       await p.locator("#folha h2").first().waitFor();
       const largura = await p.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(largura <= 360, `${vista}: ${largura}px`);
-      if (vista === "painel" && fotos) await p.screenshot({ path: `${fotos}/surveys-celular.png` });
+      if (vista === "tecnologia" && fotos) await p.screenshot({ path: `${fotos}/surveys-celular.png` });
     }
   });
   assert.deepEqual(erros, []);

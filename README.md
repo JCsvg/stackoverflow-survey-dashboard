@@ -4,7 +4,7 @@
 
 Projeto de Banco de Dados II da UEL. O site reúne 203.812 respostas das pesquisas de 2023 a 2025, integradas em PostgreSQL, e faz todas as contas no navegador.
 
-![Painel no formato de cartão-resposta, com o ranking de linguagens em bolhas](imagens/readme/surveys-painel.webp)
+![Capítulo de tecnologia, com o ranking de linguagens em barras](imagens/readme/surveys-painel.webp)
 
 <details>
 <summary>Comparador de perfis</summary>
@@ -21,7 +21,7 @@ Projeto de Banco de Dados II da UEL. O site reúne 203.812 respostas das pesquis
 - Descobrir o que aparece junto com cada tecnologia, com o lift em relação ao recorte.
 - Marcar a própria stack e contar quantas pessoas se parecem com ela.
 - Comparar salários por experiência, modalidade, área, país ou ano (P25, mediana e P75).
-- Montar o painel inicial, reordenar os indicadores e compartilhar tudo pelo link.
+- Montar um painel próprio, reordenar os indicadores e compartilhar tudo pelo link.
 - Abrir a consulta SQL de cada análise.
 
 ## Ferramentas usadas
@@ -47,10 +47,10 @@ Projeto de Banco de Dados II da UEL. O site reúne 203.812 respostas das pesquis
 Com Node.js 22 e Python 3, execute `npm ci` e `npm start` e acesse [localhost:8080](http://localhost:8080).
 
 - `npm test` compila e roda 8 testes das regras (filtros, percentis, perfil, URL).
-- `npm run test:tela` percorre o site em um Chromium sem janela, em 12 passos, inclusive com 360 px de largura. Use `CHROMIUM` para apontar outro executável e `URL_SITE` para testar o publicado.
+- `npm run test:tela` percorre o site em um Chromium sem janela, em 13 passos, inclusive com 360 px de largura. Use `CHROMIUM` para apontar outro executável e `URL_SITE` para testar o publicado.
 - `node tests/sql.mjs` compara 75 resultados do site com o SQL exibido, rodando no PostgreSQL carregado. Use `PSQL` para apontar outro executável.
 
-Na contagem geral cada resposta vale uma vez, mesmo que a pessoa marque várias áreas. Uma pessoa pode marcar várias linguagens, e o percentual usa todas as respostas filtradas como denominador, inclusive as que omitiram a pergunta (35,6% em 2025). A aba Evolução usa só quem marcou algo. Salários fora de US$ 1.000 a US$ 1.000.000 ficam de fora e grupos com menos de 30 não aparecem.
+Na contagem geral cada resposta vale uma vez, mesmo que a pessoa marque várias áreas. Uma pessoa pode marcar várias linguagens, e o percentual usa todas as respostas filtradas como denominador, inclusive as que omitiram a pergunta (35,6% em 2025). A seção Evolução usa só quem marcou algo. Salários fora de US$ 1.000 a US$ 1.000.000 ficam de fora e grupos com menos de 30 não aparecem.
 
 ## Reproduzir a integração
 
@@ -69,4 +69,4 @@ de cada célula sob a [Database Contents License (DbCL) 1.0](https://opendatacom
 Fonte: [StackExchange/Survey](https://github.com/StackExchange/Survey/tree/main/packages/archive).
 Este repositório não redistribui os CSVs. A base derivada em `web/dados` traz ano, país, modalidade, experiência, salário, áreas, linguagens e bancos de cada resposta, sob a mesma ODbL 1.0.
 
-O mapa usa Natural Earth (domínio público) pelo pacote world-atlas. As fontes Libre Franklin e Courier Prime são distribuídas sob a SIL Open Font License.
+O mapa usa Natural Earth (domínio público) pelo pacote world-atlas. As fontes Roboto, Roboto Slab e Courier Prime são distribuídas com as licenças em [web/fontes](web/fontes).
